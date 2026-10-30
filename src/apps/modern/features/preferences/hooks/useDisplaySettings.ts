@@ -92,7 +92,7 @@ async function loadDisplaySettings({
         enableBlurHash: Boolean(settings.enableBlurhash()),
         enableFasterAnimation: Boolean(settings.enableFastFadein()),
         enableItemDetailsBanner: Boolean(settings.detailsBanner()),
-        enableLightAppearance: settings.cinemaAppearance() === 'light',
+        enableLightAppearance: settings.cinemaAppearance() !== 'dark',
         enableLibraryBackdrops: Boolean(settings.enableBackdrops()),
         enableLibraryThemeSongs: Boolean(settings.enableThemeSongs()),
         enableLibraryThemeVideos: Boolean(settings.enableThemeVideos()),

@@ -2271,3 +2271,325 @@ a[data-role="button"],
     background: rgba(255, 255, 255, 0.25);
 
 }
+
+
+/* ---------------------------------------------------------------------------
+ * 10. Detail page — Material 3 purple look shared with the Android TV app
+ * ------------------------------------------------------------------------ */
+
+:not(.layout-tv) > body #itemDetailPage.cinemaDetailPage {
+    background: #f5f2fc;
+    color: #2b2540;
+
+    --jf-btn-fg: #1f1a3d;
+    --jf-btn-bg: #e8e8ea;
+    --jf-btn-bg-hover: #fff;
+    --jf-btn-border: none;
+    --jf-btn-border-hover: none;
+
+    .itemBackdrop {
+        display: none;
+    }
+
+    .detailPageWrapperContainer {
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+
+    .detailPagePrimaryContainer::before,
+    .cinemaDetailHero::before {
+        border-radius: 36px;
+        background-color: #1f1a3d;
+        background-image: linear-gradient(90deg, rgba(10, 8, 28, 0.78), rgba(10, 8, 28, 0.25) 70%),
+        linear-gradient(0deg, rgba(10, 8, 28, 0.55), transparent 60%), var(--detail-artwork, none);
+        box-shadow: none;
+    }
+
+    .detailImageContainer .cardScalable {
+        border-radius: 24px;
+        box-shadow: 0 12px 32px rgba(10, 8, 28, 0.35);
+    }
+
+    h1.itemName,
+    h1.parentName {
+        color: #fff;
+        font-weight: 700;
+    }
+
+    .originalTitle,
+    .itemMiscInfo {
+        color: #ece8f6;
+    }
+
+    .btnPlay {
+        background-color: #6650b8;
+        color: #fff;
+        font-weight: 700;
+
+        --jf-btn-fg: #fff;
+
+        &:hover,
+        &:focus-visible {
+            background-color: #7a65cc;
+            box-shadow: 0 0 0 3px #f5f2fc, 0 0 0 6px #7f6bd0;
+        }
+    }
+
+    .detailButton:not(.btnPlay):not(.btnImdb) {
+        --jf-btn-bg: #f5ebe0;
+        --jf-btn-bg-hover: #efe0cc;
+        --jf-btn-fg: #3a2f3d;
+        color: #3a2f3d;
+    }
+
+    .card .cardBox {
+        border-radius: 18px;
+        background: #fffdfe;
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+
+    .card .cardText {
+        color: #2b2540;
+    }
+
+    .card .cardText-secondary {
+        color: #6b6485;
+    }
+
+    .card:hover > .cardBox,
+    .card:focus > .cardBox,
+    .card:focus .cardBox.visualCardBox {
+        background: #f1edfb;
+        box-shadow: none;
+        transform: none;
+    }
+
+    .card .cardScalable {
+        margin: 8px 8px 0;
+        border-radius: 14px;
+        box-shadow: none;
+    }
+
+    .cardOverlayButton,
+    .cardOverlayFab-primary {
+        --jf-btn-bg: rgba(255, 253, 254, 0.88);
+        --jf-btn-bg-hover: #fff;
+        --jf-btn-fg: #3a2f3d;
+        box-shadow: none;
+    }
+
+    .listItem,
+    #childrenCollapsible .listItem,
+    #listChildrenCollapsible .listItem {
+        border-radius: 20px;
+        background-color: #f4f0fc;
+        color: #2b2540;
+    }
+
+    .listItem:hover,
+    .listItem:focus {
+        background-color: #e9e2f9;
+    }
+
+    .listItem .listItemBodyText,
+    .listItem .secondary,
+    .listItem-bottomoverview,
+    .listItem .mediaInfoItem {
+        color: #4a4366;
+    }
+
+    .listItem .listItemBodyText:first-child {
+        color: #1f1a3d;
+        font-weight: 600;
+    }
+
+    .trackSelections .selectContainer .selectLabel {
+        color: #5a4f85;
+    }
+
+    .detailTrackSelect {
+        border: 0;
+        background: #f1edfb;
+        color: #1f1a3d;
+    }
+
+    .cardOverlayButton,
+    .cardOverlayFab-primary {
+        background-color: #f5ebe0 !important;
+        color: #3a2f3d;
+    }
+
+    .cardOverlayFab-primary:hover,
+    .cardOverlayFab-primary:focus-visible {
+        background-color: #6650b8 !important;
+        color: #fff;
+    }
+
+    .card .cardOverlayContainer .cardText,
+    .card .cardOverlayContainer .cardText-secondary,
+    .card .cardOverlayContainer .cardText-first {
+        color: #fff;
+    }
+
+    .chapterCard .cardText,
+    .chapterCard .cardText-secondary {
+        color: #fff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+
+    .nameContainer h1,
+    .nameContainer h3,
+    .nameContainer a,
+    .itemName.subtitle {
+        color: #fff;
+    }
+
+    .btnImdb {
+        position: absolute;
+        z-index: 3;
+        top: 1.2em;
+        inset-inline-start: 1.5em;
+        padding: 0.35em 1em;
+        border-radius: 999px;
+        background: #f5c518;
+        color: #111;
+        font-weight: 800;
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible {
+            background: #ffd84a;
+        }
+    }
+
+    .cinemaSeasonPicker {
+        position: relative;
+        display: block;
+        align-self: flex-start;
+        width: max-content;
+        max-width: 100%;
+        margin: 0 0 1.4em;
+    }
+
+    .cinemaSeasonButton {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.8em;
+        min-width: 14em;
+        padding: 0.75em 1.4em;
+        border: 1px solid #e8d9bf;
+        border-radius: 999px;
+        background: #f5ebe0;
+        color: #3a2f3d;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+
+        &::after {
+            content: "";
+            width: 0;
+            height: 0;
+            margin-inline-start: auto;
+            border-inline: 0.35em solid transparent;
+            border-top: 0.4em solid #3a2f3d;
+        }
+
+        &:hover {
+            background: #efe0cc;
+        }
+
+        &:focus-visible {
+            outline: 3px solid #7f6bd0;
+            outline-offset: 2px;
+        }
+    }
+
+    .cinemaSeasonMenu {
+        position: absolute;
+        z-index: 10;
+        inset-block-start: calc(100% + 0.4em);
+        inset-inline-start: 0;
+        min-width: 100%;
+        max-height: 18em;
+        margin: 0;
+        padding: 0.4em;
+        overflow-y: auto;
+        border: 1px solid #e8d9bf;
+        border-radius: 18px;
+        background: #fffdfe;
+        box-shadow: 0 10px 28px rgba(31, 26, 61, 0.18);
+        list-style: none;
+
+        li {
+            padding: 0.6em 1em;
+            border-radius: 12px;
+            color: #2b2540;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+
+            &:hover,
+            &:focus-visible {
+                background: #f5ebe0;
+                outline: 0;
+            }
+
+            &[aria-selected="true"] {
+                background: #6650b8;
+                color: #fff;
+            }
+        }
+    }
+
+    .cinemaSeasonEpisodes .listItem {
+        margin-bottom: 1em;
+        cursor: pointer;
+    }
+
+    .card[data-type="Season"] .cardOverlayContainer {
+        display: none;
+    }
+
+    .nextUpSection .cardOverlayButton:not(.cardOverlayFab-primary) {
+        display: none;
+    }
+
+    .listItem .paper-icon-button-light,
+    .listItem .material-icons {
+        color: #5a46b0;
+    }
+
+    .detailSectionContent,
+    .itemDetailsGroup:not(:empty),
+    .trackSelections,
+    .collectionItems > .verticalSection,
+    .detailVerticalSection {
+        border: 0;
+        border-radius: 28px;
+        background: #fffdfe;
+        color: #2b2540;
+    }
+
+    .detailSectionContent {
+        color: #4a4366;
+    }
+
+    .itemGenres,
+    .tagline,
+    .sectionTitle {
+        color: #3a2f6b;
+    }
+
+    .cinemaDetailNavigation > .button-flat {
+        background: #fffdfe;
+        box-shadow: inset 0 0 0 1px #e6e2f4;
+        color: #1f1a3d;
+    }
+
+    .itemProgressBarForeground {
+        background: linear-gradient(90deg, #6650b8, #d08a5a);
+    }
+}

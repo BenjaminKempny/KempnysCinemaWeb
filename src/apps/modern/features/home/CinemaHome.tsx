@@ -24,6 +24,7 @@ import { useCinemaAppearance, useCollectionOperationsDisabled } from './settings
 import useCinemaFocus from './useCinemaFocus';
 
 import './cinema.scss';
+import './cinemaMaterial.scss';
 
 const TABS: { view: CinemaView; label: string }[] = [
     { view: 'all', label: 'All' },

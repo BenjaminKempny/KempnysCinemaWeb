@@ -2,6 +2,7 @@ import './toast.scss';
 
 interface Toast {
     text: string
+    action?: { text: string, onClick: () => void }
 }
 
 let toastContainer: HTMLDivElement;
@@ -22,11 +23,11 @@ function remove(elem: HTMLElement) {
     }, 300);
 }
 
-function animateRemove(elem: HTMLElement) {
+function animateRemove(elem: HTMLElement, delay = 3300) {
     setTimeout(function () {
         elem.classList.add('toastHide');
         remove(elem);
-    }, 3300);
+    }, delay);
 }
 
 export default function (options: string | Toast) {
@@ -40,11 +41,24 @@ export default function (options: string | Toast) {
     elem.classList.add('toast');
     elem.textContent = options.text;
 
+    const { action } = options;
+    if (action) {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.classList.add('toastAction');
+        link.textContent = action.text;
+        link.addEventListener('click', () => {
+            action.onClick();
+            elem.parentNode?.removeChild(elem);
+        });
+        elem.appendChild(link);
+    }
+
     getToastContainer().appendChild(elem);
 
     setTimeout(function () {
         elem.classList.add('toastVisible');
 
-        animateRemove(elem);
+        animateRemove(elem, action ? 6300 : 3300);
     }, 300);
 }

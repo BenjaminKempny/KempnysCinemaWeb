@@ -27,6 +27,7 @@ const CINEMA_PATHS = [
     '/home',
     '/details',
     '/search',
+    '/downloads',
     '/userprofile',
     '/mypreferencesmenu',
     '/mypreferencesdisplay',

@@ -302,7 +302,7 @@ export class UserSettings {
             return this.set('disableCollectionOperations', val.toString(), false);
         }
 
-        return toBoolean(this.get('disableCollectionOperations', false), false);
+        return toBoolean(this.get('disableCollectionOperations', true), true);
     }
 
     /**
@@ -315,7 +315,7 @@ export class UserSettings {
             return this.set('cinemaAppearance', val, false);
         }
 
-        return this.get('cinemaAppearance', false) === 'light' ? 'light' : 'dark';
+        return this.get('cinemaAppearance', false) === 'dark' ? 'dark' : 'light';
     }
 
     /**

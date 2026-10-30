@@ -10,6 +10,7 @@ import { useCinemaAppearance } from './settings';
 import useCinemaFocus from './useCinemaFocus';
 
 import './cinema.scss';
+import './cinemaMaterial.scss';
 
 export default function CinemaPage({ title, active, children }: Readonly<{
     title: string;

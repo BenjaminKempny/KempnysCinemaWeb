@@ -9,7 +9,7 @@ import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import globalize from 'lib/globalize';
@@ -29,8 +29,23 @@ import InfiniteScroll from './InfiniteScroll';
 import MediaCard, { Artwork, RequestState, useArtwork, useCinemaPlayback, useDetailsUrl } from './MediaCard';
 import { cinemaUrl } from './navigation';
 import { useCollectionOperationsDisabled } from './settings';
+import { pickGenreItems } from './utils';
 
 type ManageCollection = (options: CollectionEditorOptions) => void;
+
+function heroMeta(item: BaseItemDto) {
+    const meta: string[] = [];
+    if (item.ProductionYear) meta.push(String(item.ProductionYear));
+    const minutes = item.RunTimeTicks ? Math.round(item.RunTimeTicks / 600_000_000) : 0;
+    if (minutes) {
+        meta.push(minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`);
+        const end = new Date(Date.now() + minutes * 60_000);
+        meta.push(end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    }
+    if (item.CommunityRating) meta.splice(minutes ? 2 : 1, 0, `\u2605 ${item.CommunityRating.toFixed(1)}`);
+    if (item.OfficialRating) meta.push(item.OfficialRating);
+    return meta;
+}
 
 function HeroContent({ item, previous, next }: Readonly<{ item: BaseItemDto; previous?: () => void; next?: () => void }>) {
     const play = useCinemaPlayback(item);
@@ -45,25 +60,23 @@ function HeroContent({ item, previous, next }: Readonly<{ item: BaseItemDto; pre
                 <Artwork item={item} wide eager className='cinemaHeroImage' />
                 <div className='cinemaHeroContent'>
                     <p className='cinemaEyebrow'>{globalize.translate('CinemaSpotlight')}</p>
-                    <div className='cinemaHeroMeta'>
+                    <div className='cinemaHeroTags'>
                         {item.Genres?.slice(0, 3).map(genre => <span key={genre} className='cinemaTag'>{genre}</span>)}
-                        {item.ProductionYear && <span>{item.ProductionYear}</span>}
-                        {item.OfficialRating && <span>{item.OfficialRating}</span>}
                     </div>
                     <h2>{item.Name}</h2>
-                    <p className='cinemaHeroOverview'>{item.Overview}</p>
+                    <p className='cinemaHeroMeta'>{heroMeta(item).join(' · ')}</p>
                     <div className='cinemaHeroActions'>
                         <button className='cinemaButton cinemaButton-primary' disabled={play.isPending || !item.Id} onClick={onPlay}>
                             <PlayArrowRounded />{globalize.translate(item.UserData?.PlaybackPositionTicks ? 'ButtonResume' : 'Play')}
                         </button>
                         <Link to={to} className='cinemaButton'><InfoOutlined />{globalize.translate('CinemaDetails')}</Link>
+                        {next && <>
+                            <button className='cinemaIconButton' onClick={previous} aria-label={globalize.translate('CinemaPreviousTitle')}><ArrowBackRounded /></button>
+                            <button className='cinemaIconButton' onClick={next} aria-label={globalize.translate('CinemaNextTitle')}><ArrowForwardRounded /></button>
+                        </>}
                     </div>
                     {play.isError && <p role='alert'>{globalize.translate('CinemaPlaybackError')}</p>}
                 </div>
-                {next && <div className='cinemaHeroArrows'>
-                    <button className='cinemaIconButton' onClick={previous} aria-label={globalize.translate('CinemaPreviousTitle')}><ArrowBackRounded /></button>
-                    <button className='cinemaIconButton' onClick={next} aria-label={globalize.translate('CinemaNextTitle')}><ArrowForwardRounded /></button>
-                </div>}
             </section>
         </>
     );
@@ -156,7 +169,16 @@ export function Catalog({ scope, genreId, collectionId, title, onManage, onRemov
     );
 }
 
-function GenreRow({ scope, genre, onManage }: Readonly<{ scope: CinemaScope; genre: BaseItemDto; onManage?: ManageCollection }>) {
+const GENRE_ROW_SIZE = 8;
+const NO_ITEMS: ReadonlySet<string> = new Set();
+
+function GenreRow({ scope, genre, exclude, onShown, onManage }: Readonly<{
+    scope: CinemaScope;
+    genre: BaseItemDto;
+    exclude: ReadonlySet<string>;
+    onShown: (genreId: string, ids: string[]) => void;
+    onManage?: ManageCollection;
+}>) {
     const element = useRef<HTMLElement>(null);
     const [ visible, setVisible ] = useState(false);
     const query = useCinemaItems(scope, { genreIds: genre.Id ? [genre.Id] : undefined, limit: 16 }, visible && !!genre.Id);
@@ -165,6 +187,12 @@ function GenreRow({ scope, genre, onManage }: Readonly<{ scope: CinemaScope; gen
         void refetch();
     }, [refetch]);
     const onAdd = useCallback((item: BaseItemDto) => onManage?.({ item }), [onManage]);
+    const loaded = query.data?.pages[0]?.Items;
+    const shown = useMemo(() => loaded ? pickGenreItems(loaded, exclude, GENRE_ROW_SIZE) : [], [loaded, exclude]);
+
+    useEffect(() => {
+        if (genre.Id && loaded) onShown(genre.Id, shown.flatMap(item => item.Id ? [item.Id] : []));
+    }, [genre.Id, loaded, shown, onShown]);
 
     useEffect(() => {
         const observer = new IntersectionObserver(entries => {
@@ -189,7 +217,7 @@ function GenreRow({ scope, genre, onManage }: Readonly<{ scope: CinemaScope; gen
             </div>
             <RequestState pending={query.isLoading} error={query.isError} retry={retry} />
             <div className='cinemaRow focuscontainer-right'>
-                {query.data?.pages[0]?.Items?.map(item => <MediaCard key={item.Id} item={item}
+                {shown.map(item => <MediaCard key={item.Id} item={item}
                     onAdd={onManage ? onAdd : undefined} />)}
             </div>
         </section>
@@ -198,16 +226,38 @@ function GenreRow({ scope, genre, onManage }: Readonly<{ scope: CinemaScope; gen
 
 export function Genres({ scope, onManage }: Readonly<{ scope: CinemaScope; onManage?: ManageCollection }>) {
     const query = useCinemaGenres(scope);
-    const genres = query.data?.pages.flatMap(page => page.Items || []) || [];
+    const genres = useMemo(() => query.data?.pages.flatMap(page => page.Items || []) || [], [query.data]);
     const { refetch, fetchNextPage, isFetchNextPageError } = query;
     const retry = useCallback(() => {
         void (isFetchNextPageError ? fetchNextPage() : refetch());
     }, [fetchNextPage, isFetchNextPageError, refetch]);
+    const [ shownIds, setShownIds ] = useState<Record<string, string[]>>({});
+    const onShown = useCallback((genreId: string, ids: string[]) => {
+        setShownIds(current => current[genreId]?.join() === ids.join() ? current : { ...current, [genreId]: ids });
+    }, []);
+    const previousIds = useMemo(() => genres.map((_, index) => {
+        const previous = genres[index - 1]?.Id;
+        return previous && shownIds[previous] ? new Set(shownIds[previous]) : NO_ITEMS;
+    }), [genres, shownIds]);
+    const jumpTo = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+        const id = event.currentTarget.dataset.genre;
+        document.querySelector(`[data-focus-region="genre:${id}"]`)?.scrollIntoView({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            block: 'start'
+        });
+    }, []);
     return (
         <>
+            {genres.length > 1 && (
+                <nav className='cinemaGenreChips' aria-label={globalize.translate('Genres')}>
+                    {genres.map(genre => <button key={genre.Id} type='button' className='cinemaChip'
+                        data-genre={genre.Id} onClick={jumpTo}>{genre.Name}</button>)}
+                </nav>
+            )}
             <RequestState pending={query.isLoading} error={query.isError} retry={retry}
                 empty={query.isSuccess && !genres.length && !query.hasNextPage} />
-            {genres.map(genre => <GenreRow key={genre.Id} scope={scope} genre={genre} onManage={onManage} />)}
+            {genres.map((genre, index) => <GenreRow key={genre.Id} scope={scope} genre={genre}
+                exclude={previousIds[index]} onShown={onShown} onManage={onManage} />)}
             <InfiniteScroll query={query} queryKey={JSON.stringify(scope)} />
         </>
     );

@@ -1,0 +1,571 @@
+/* Material 3 purple look shared with the Android TV app. */
+.cinemaShell {
+    border-color: var(--cinema-border);
+}
+
+.cinemaAmbient {
+    display: none;
+}
+
+.cinemaDownload {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cinemaDownloadActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cinemaBrand img {
+    width: 56px;
+    height: 56px;
+}
+
+.cinemaTabs {
+    background: var(--cinema-rail-bg);
+    box-shadow: none;
+}
+
+.cinemaTabs a {
+    min-height: 54px;
+    padding-inline: 38px;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.cinemaTabs a[aria-current="page"] {
+    color: var(--cinema-on-primary);
+}
+
+.cinemaTabs > .cinemaNavPill {
+    background: var(--cinema-primary);
+}
+
+.cinemaSidebar {
+    border-color: var(--cinema-border);
+}
+
+.cinemaSidebar:focus-within > .cinemaNavPill {
+    background: var(--cinema-primary);
+}
+
+.cinemaSidebar:focus-within .cinemaNavItem[aria-current="page"] {
+    color: var(--cinema-on-primary);
+}
+
+.cinemaNavItem:focus-visible {
+    outline: none;
+}
+
+.cinemaHeading {
+    background: var(--cinema-gradient);
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    font-size: clamp(2rem, 3.4vw, 3rem);
+    font-weight: 700;
+}
+
+.cinemaSectionHeader h2,
+.cinemaGenre h2,
+.cinemaToolbar h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--cinema-text-heading);
+    font-size: clamp(1.4rem, 2vw, 1.9rem);
+    font-weight: 700;
+}
+
+.cinemaSectionHeader h2::before,
+.cinemaToolbar h2::before {
+    width: 6px;
+    height: 1.2em;
+    border-radius: 999px;
+    background: var(--cinema-gradient-vertical);
+    content: "";
+}
+
+.cinemaSection {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.cinemaSelect,
+.cinemaSource select,
+.cinemaSort select {
+    border-radius: 999px;
+    padding-inline: 20px;
+    font-weight: 700;
+}
+
+.cinemaHero {
+    border-radius: 36px;
+    box-shadow: none;
+    aspect-ratio: 2.6;
+    min-height: 420px;
+}
+
+.cinemaHero::after {
+    background: linear-gradient(90deg, rgba(10, 8, 28, 0.82), rgba(10, 8, 28, 0.3) 60%, rgba(10, 8, 28, 0.05)), linear-gradient(0deg, rgba(10, 8, 28, 0.7), transparent 60%);
+}
+
+.cinemaHeroContent {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    width: min(80%, 900px);
+    padding: clamp(24px, 3.4vw, 56px);
+}
+
+.cinemaHeroContent > * {
+    margin: 0;
+}
+
+.cinemaHeroContent h2 {
+    margin: 0;
+    font-size: clamp(2.4rem, 5vw, 4.6rem);
+    letter-spacing: -0.03em;
+}
+
+.cinemaHero .cinemaEyebrow {
+    color: #f4d98a;
+    font-size: 0.95rem;
+    letter-spacing: 0.22em;
+}
+
+.cinemaHeroTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.cinemaTag {
+    padding: 8px 16px;
+    border: 1px solid #e8d9bf;
+    background: #f5ebe0;
+    color: #3a2f3d;
+    font-size: 0.95rem;
+}
+
+.cinemaHeroMeta {
+    color: #ece8f6;
+    font-size: 1.05rem;
+}
+
+.cinemaButton,
+.cinemaIconButton {
+    border-color: var(--cinema-border);
+    color: var(--cinema-text-heading);
+}
+
+.cinemaButton:not(.cinemaButton-primary),
+.cinemaIconButton {
+    border-color: #e8d9bf;
+    background: #f5ebe0;
+    color: #3a2f3d;
+}
+
+.cinemaButton-primary {
+    border-color: transparent;
+    background: var(--cinema-primary);
+    color: var(--cinema-on-primary);
+}
+
+.cinemaHero .cinemaButton,
+.cinemaHero .cinemaIconButton {
+    border-color: transparent;
+    background: #f5ebe0;
+    color: #3a2f3d;
+    font-weight: 700;
+}
+
+.cinemaHero .cinemaButton-primary {
+    background: var(--cinema-primary-container);
+    color: #1f1a3d;
+}
+
+.cinemaHero .cinemaButton:not(:disabled):hover,
+.cinemaHero .cinemaIconButton:not(:disabled):hover {
+    background: #fbf4ea;
+}
+
+.cinemaHero .cinemaButton-primary:not(:disabled):hover {
+    background: #cdc4f0;
+}
+
+.cinemaCardLink,
+.cinemaCardImage {
+    border-radius: 18px;
+}
+
+.cinemaCardImage {
+    box-shadow: inset 0 0 0 1px var(--cinema-border);
+}
+
+.cinemaCardBody h3 {
+    color: var(--cinema-text-heading);
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.cinemaCardBody p {
+    font-size: 0.95rem;
+}
+
+.cinemaCard-wide {
+    padding-bottom: 16px;
+}
+
+.cinemaCard-wide .cinemaCardBody {
+    color: #fff;
+    background: linear-gradient(transparent, rgba(10, 8, 28, 0.88));
+    border-radius: 0 0 18px 18px;
+}
+
+.cinemaCard-wide .cinemaCardBody h3 {
+    color: #fff;
+    font-size: 1.4rem;
+}
+
+.cinemaCard-wide .cinemaCardBody p {
+    color: #e0dbee;
+}
+
+.cinemaCardPlay,
+.cinemaCardMenu {
+    border-color: transparent;
+    background: var(--cinema-primary-container);
+    color: #1f1a3d;
+}
+
+.cinemaCardLink-play .cinemaCardPlay {
+    border-color: transparent;
+    background: var(--cinema-primary-container);
+    color: #1f1a3d;
+}
+
+.cinemaCard-wide .cinemaCardPlay {
+    width: 52px;
+    height: 52px;
+    padding: 12px;
+}
+
+.cinemaProgress {
+    inset-inline-start: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 5px;
+    appearance: none;
+    overflow: hidden;
+    background: var(--cinema-border);
+    box-shadow: none;
+}
+
+.cinemaProgress::-webkit-progress-bar {
+    background: var(--cinema-border);
+}
+
+.cinemaProgress::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--cinema-gradient);
+}
+
+.cinemaProgress::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--cinema-gradient);
+}
+
+.cinemaSettingsItem {
+    border-color: var(--cinema-border);
+    border-radius: 20px;
+    background: var(--cinema-surface-bg);
+    font-weight: 600;
+}
+
+.cinemaDialog .MuiDialog-paper {
+    box-shadow: 0 24px 64px rgba(31, 26, 61, 0.28);
+}
+
+@media (hover: hover) {
+    .cinemaCardLink:hover {
+        box-shadow: 0 8px 24px rgba(31, 26, 61, 0.2);
+    }
+
+    .cinemaButton:not(:disabled):hover,
+    .cinemaIconButton:not(:disabled):hover {
+        box-shadow: none;
+    }
+}
+
+@media (max-width: 700px) {
+    .cinemaTabs a {
+        min-height: 44px;
+        padding-inline: 16px;
+        font-size: 0.9rem;
+    }
+
+    .cinemaHero {
+        border-radius: 26px;
+    }
+
+    .cinemaHeroContent {
+        width: 100%;
+        padding: 80px 22px 28px;
+    }
+}
+
+.cinemaRow > .cinemaCard-wide {
+    flex-basis: min(440px, 85%);
+}
+
+.cinemaCard-wide .cinemaCardImage {
+    aspect-ratio: 16 / 9;
+}
+
+.cinemaFolderPanel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin: 0 0 24px;
+    padding: 16px 20px;
+    border-radius: 24px;
+    background: var(--cinema-primary-container);
+    color: var(--cinema-text);
+
+    > div {
+        flex: 1 1 220px;
+    }
+}
+
+.cinemaLocalBadge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--cinema-primary-container);
+    color: var(--cinema-primary);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.cinemaLocalPlayer {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 16px;
+    background: rgba(10, 8, 28, 0.94);
+
+    video {
+        flex: 1;
+        width: 100%;
+        min-height: 0;
+        border-radius: 20px;
+        background: #000;
+    }
+}
+
+.cinemaDownloadProgress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 4px;
+    color: var(--cinema-primary);
+    font-size: 0.85rem;
+    font-weight: 700;
+
+    progress {
+        flex: 1;
+        height: 8px;
+        accent-color: var(--cinema-primary);
+    }
+}
+
+/* Genre overview: compact headings, uniform 2:3 posters, calm hover/focus. */
+.cinemaGenre {
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.cinemaGenre .cinemaSectionHeader {
+    flex-wrap: nowrap;
+    align-items: center;
+    margin: 0;
+}
+
+.cinemaGenre .cinemaSectionHeader h2 {
+    gap: 10px;
+    font-size: clamp(1.5rem, 1.8vw, 1.75rem);
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.cinemaGenre .cinemaSectionHeader h2::before {
+    width: 4px;
+    height: 0.95em;
+    opacity: 0.85;
+}
+
+.cinemaGenre .cinemaSectionHeader > a {
+    min-height: 32px;
+    padding: 4px 12px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--cinema-primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.cinemaGenre .cinemaSectionHeader .cinemaButton svg {
+    width: 1.1em;
+    height: 1.1em;
+}
+
+.cinemaGenreChips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cinemaChip {
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--cinema-primary-container);
+    color: var(--cinema-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+.cinemaChip:hover,
+.cinemaChip:focus-visible {
+    background: var(--cinema-primary);
+    color: var(--cinema-on-primary);
+}
+
+.cinemaHome .cinemaRow {
+    gap: 16px;
+    margin: -12px -12px 0;
+    padding: 12px 12px 14px;
+    scroll-padding-inline: 12px;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.cinemaHome .cinemaRow > .cinemaCard:not(.cinemaCard-wide) {
+    flex: 0 0 clamp(140px, 12vw, 190px);
+}
+
+.cinemaHome .cinemaCard:not(.cinemaCard-wide) .cinemaCardImage {
+    aspect-ratio: 2 / 3;
+    box-shadow: none;
+}
+
+.cinemaHome .cinemaCardLink {
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+    transition: transform 200ms ease;
+}
+
+.cinemaHome .cinemaCardBody {
+    padding: 10px 2px 0;
+}
+
+.cinemaHome .cinemaCardBody h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.cinemaHome .cinemaCardBody p {
+    color: var(--cinema-muted);
+    font-size: 0.8rem;
+}
+
+.cinemaHome .cinemaCardLink:hover,
+.cinemaHome .cinemaCardLink:focus-visible {
+    transform: scale(1.04);
+    outline: 0;
+}
+
+.cinemaHome .cinemaCardLink:hover .cinemaCardImage {
+    box-shadow: 0 8px 20px rgba(31, 26, 61, 0.22);
+}
+
+.cinemaHome .cinemaCardLink:focus-visible .cinemaCardImage,
+.layout-tv .cinemaHome .cinemaCardLink:focus .cinemaCardImage {
+    box-shadow: 0 0 0 3px var(--cinema-primary), 0 8px 20px rgba(31, 26, 61, 0.22);
+}
+
+.layout-tv .cinemaHome .cinemaCardLink:focus {
+    outline: 0;
+    box-shadow: none;
+    transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cinemaHome .cinemaCardLink,
+    .cinemaChip {
+        transition: none;
+    }
+
+    .cinemaHome .cinemaCardLink:hover,
+    .cinemaHome .cinemaCardLink:focus-visible {
+        transform: none;
+    }
+}
+
+/* stylelint-disable no-descending-specificity */
+.cinemaHome article.cinemaCard-wide > .cinemaCardLink {
+    overflow: hidden;
+    border-radius: 22px;
+}
+
+.cinemaHome article.cinemaCard-wide > .cinemaCardLink > .cinemaCardImage {
+    border-radius: 22px;
+}
+
+.cinemaHome .cinemaCard-wide .cinemaCardBody {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 40px 24px 20px;
+    border-radius: 0 0 22px 22px;
+}
+
+.cinemaHome article.cinemaCard-wide > .cinemaCardLink:hover,
+.cinemaHome article.cinemaCard-wide > .cinemaCardLink:focus-visible {
+    transform: scale(1.02);
+}
+
+.cinemaHome article.cinemaCard-wide > .cinemaCardLink:focus-visible {
+    box-shadow: 0 0 0 3px var(--cinema-primary);
+}
+/* stylelint-enable no-descending-specificity */
+
+.cinemaDownloadSeason {
+    margin-top: 18px;
+}
+
+.cinemaDownloadSeason > .cinemaDownloadSeasonTitle {
+    margin: 0 0 12px;
+    color: var(--cinema-text-heading);
+    font-size: 1.1rem;
+    font-weight: 600;
+}

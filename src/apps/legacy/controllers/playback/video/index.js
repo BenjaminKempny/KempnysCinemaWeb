@@ -139,8 +139,8 @@ export default function (view) {
         // Update trickplay data
         trickplayResolution = null;
 
-        const mediaSourceId = currentPlayer.streamInfo.mediaSource.Id;
-        const trickplayResolutions = item.Trickplay?.[mediaSourceId];
+        const mediaSourceId = currentPlayer?.streamInfo?.mediaSource?.Id;
+        const trickplayResolutions = mediaSourceId ? item.Trickplay?.[mediaSourceId] : undefined;
         if (trickplayResolutions) {
             // Prefer highest resolution <= 20% of total screen resolution width
             let bestWidth;
@@ -1834,6 +1834,12 @@ export default function (view) {
     });
     view.querySelector('.btnPip').addEventListener('click', function () {
         playbackManager.togglePictureInPicture(currentPlayer);
+    });
+    view.querySelector('.btnCast').addEventListener('click', function () {
+        const button = this;
+        import('components/playback/playerSelectionMenu').then(({ show }) => show(button)).catch(err => {
+            console.error('[VideoOsd] failed to open the player selection menu', err);
+        });
     });
     view.querySelector('.btnAirPlay').addEventListener('click', function () {
         playbackManager.toggleAirPlay(currentPlayer);

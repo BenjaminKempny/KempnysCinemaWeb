@@ -15,7 +15,7 @@ function useUserSetting<T>(read: () => T) {
 }
 
 export function useCinemaAppearance(): CinemaAppearance {
-    return useUserSetting(() => (currentSettings.cinemaAppearance() === 'light' ? 'light' : 'dark'));
+    return useUserSetting(() => (currentSettings.cinemaAppearance() === 'dark' ? 'dark' : 'light'));
 }
 
 /** True when every collection editing feature must be hidden. */

@@ -54,3 +54,15 @@
     opacity: 0;
     transition: opacity 0.3s ease-out;
 }
+
+.toastAction {
+    margin-inline-start: 1.2em;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #b9aee6;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+}

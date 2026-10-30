@@ -1,3 +1,4 @@
+import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import MovieOutlined from '@mui/icons-material/MovieOutlined';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
@@ -11,7 +12,7 @@ import globalize from 'lib/globalize';
 import NavPill, { useNavPill } from './NavPill';
 import { cinemaUrl, type CinemaMedia, type CinemaView } from './navigation';
 
-export type CinemaDestination = 'search' | 'profile' | 'settings';
+export type CinemaDestination = 'search' | 'downloads' | 'profile' | 'settings';
 
 export default function CinemaSidebar({ media, view = 'all', active }: Readonly<{
     media?: CinemaMedia;
@@ -22,6 +23,7 @@ export default function CinemaSidebar({ media, view = 'all', active }: Readonly<
         { to: '/search', label: 'Search', icon: <SearchRounded />, active: active === 'search' },
         { to: cinemaUrl('movies', view), label: 'Movies', icon: <MovieOutlined />, active: media === 'movies' },
         { to: cinemaUrl('series', view), label: 'Shows', icon: <TvRounded />, active: media === 'series' },
+        { to: '/downloads', label: 'DownloadManager', icon: <DownloadRounded />, active: active === 'downloads' },
         { to: '/userprofile', label: 'Profile', icon: <PersonOutlineRounded />, active: active === 'profile' },
         { to: '/mypreferencesmenu', label: 'Settings', icon: <SettingsOutlined />, active: active === 'settings' }
     ];
