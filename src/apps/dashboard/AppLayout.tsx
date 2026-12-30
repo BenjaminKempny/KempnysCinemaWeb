@@ -15,6 +15,9 @@ import { appRouter } from 'components/router/appRouter';
 import ThemeCss from 'components/ThemeCss';
 import { useApi } from 'hooks/useApi';
 import { useLocale } from 'hooks/useLocale';
+import { useUserTheme } from 'hooks/useUserTheme';
+import themeManager from 'scripts/themeManager';
+import * as userSettings from 'scripts/settings/userSettings';
 
 import AppTabs from './components/AppTabs';
 import AppDrawer from './components/drawer/AppDrawer';
@@ -37,6 +40,15 @@ export const Component: FC = () => {
     const onToggleDrawer = useCallback(() => {
         setIsDrawerActive(!isDrawerActive);
     }, [ isDrawerActive, setIsDrawerActive ]);
+
+    // React dashboard pages use the dashboard theme for MUI too (light while the light appearance is on).
+    const { dashboardTheme } = useUserTheme();
+    useEffect(() => {
+        void themeManager.setTheme(dashboardTheme);
+    }, [dashboardTheme]);
+    useEffect(() => () => {
+        void themeManager.setTheme(userSettings.theme());
+    }, []);
 
     // Update body class
     useEffect(() => {

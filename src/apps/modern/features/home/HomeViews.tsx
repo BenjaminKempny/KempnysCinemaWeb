@@ -9,7 +9,7 @@ import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import globalize from 'lib/globalize';
@@ -19,7 +19,6 @@ import {
     useCinemaCollectionMutations,
     useCinemaCollections,
     useCinemaContinue,
-    useCinemaGenres,
     useCinemaHero,
     useCinemaItems
 } from './api';
@@ -29,7 +28,6 @@ import InfiniteScroll from './InfiniteScroll';
 import MediaCard, { Artwork, RequestState, useArtwork, useCinemaPlayback, useDetailsUrl } from './MediaCard';
 import { cinemaUrl } from './navigation';
 import { useCollectionOperationsDisabled } from './settings';
-import { pickGenreItems } from './utils';
 
 type ManageCollection = (options: CollectionEditorOptions) => void;
 
@@ -122,9 +120,8 @@ export function ContinueWatching({ scope }: Readonly<{ scope: CinemaScope }>) {
     );
 }
 
-export function Catalog({ scope, genreId, collectionId, title, onManage, onRemove }: Readonly<{
+export function Catalog({ scope, collectionId, title, onManage, onRemove }: Readonly<{
     scope: CinemaScope;
-    genreId?: string;
     collectionId?: string;
     title: string;
     onManage?: ManageCollection;
@@ -135,7 +132,6 @@ export function Catalog({ scope, genreId, collectionId, title, onManage, onRemov
     const sortBy = { name: ItemSortBy.SortName, added: ItemSortBy.DateCreated, year: ItemSortBy.PremiereDate }[sort] || ItemSortBy.SortName;
     const query = useCinemaItems(scope, {
         parentId: collectionId || scope.libraryId,
-        genreIds: genreId ? [genreId] : undefined,
         sortBy: sort === 'name' ? [ItemSortBy.SortName] : [sortBy, ItemSortBy.SortName],
         sortOrder: [sort === 'name' ? SortOrder.Ascending : SortOrder.Descending]
     });
@@ -164,102 +160,8 @@ export function Catalog({ scope, genreId, collectionId, title, onManage, onRemov
                 {items.map(item => <MediaCard key={item.Id} item={item}
                     onAdd={onManage ? onAdd : undefined} onRemove={onRemove} />)}
             </div>
-            <InfiniteScroll query={query} queryKey={JSON.stringify([scope, genreId, collectionId, sort])} itemsRef={itemsRef} />
+            <InfiniteScroll query={query} queryKey={JSON.stringify([scope, collectionId, sort])} itemsRef={itemsRef} />
         </section>
-    );
-}
-
-const GENRE_ROW_SIZE = 8;
-const NO_ITEMS: ReadonlySet<string> = new Set();
-
-function GenreRow({ scope, genre, exclude, onShown, onManage }: Readonly<{
-    scope: CinemaScope;
-    genre: BaseItemDto;
-    exclude: ReadonlySet<string>;
-    onShown: (genreId: string, ids: string[]) => void;
-    onManage?: ManageCollection;
-}>) {
-    const element = useRef<HTMLElement>(null);
-    const [ visible, setVisible ] = useState(false);
-    const query = useCinemaItems(scope, { genreIds: genre.Id ? [genre.Id] : undefined, limit: 16 }, visible && !!genre.Id);
-    const { refetch } = query;
-    const retry = useCallback(() => {
-        void refetch();
-    }, [refetch]);
-    const onAdd = useCallback((item: BaseItemDto) => onManage?.({ item }), [onManage]);
-    const loaded = query.data?.pages[0]?.Items;
-    const shown = useMemo(() => loaded ? pickGenreItems(loaded, exclude, GENRE_ROW_SIZE) : [], [loaded, exclude]);
-
-    useEffect(() => {
-        if (genre.Id && loaded) onShown(genre.Id, shown.flatMap(item => item.Id ? [item.Id] : []));
-    }, [genre.Id, loaded, shown, onShown]);
-
-    useEffect(() => {
-        const observer = new IntersectionObserver(entries => {
-            if (entries.some(entry => entry.isIntersecting)) {
-                setVisible(true);
-                observer.disconnect();
-            }
-        }, { rootMargin: '300px' });
-        if (element.current) {
-            observer.observe(element.current);
-        }
-        return () => observer.disconnect();
-    }, []);
-
-    return (
-        <section ref={element} className='cinemaGenre' data-focus-region={`genre:${genre.Id}`}>
-            <div className='cinemaSectionHeader'>
-                <h2>{genre.Name}</h2>
-                <Link className='cinemaButton' to={cinemaUrl(scope.media, 'genres', { genre: genre.Id, title: genre.Name || '' })}>
-                    {globalize.translate('All')}<ArrowForwardRounded />
-                </Link>
-            </div>
-            <RequestState pending={query.isLoading} error={query.isError} retry={retry} />
-            <div className='cinemaRow focuscontainer-right'>
-                {shown.map(item => <MediaCard key={item.Id} item={item}
-                    onAdd={onManage ? onAdd : undefined} />)}
-            </div>
-        </section>
-    );
-}
-
-export function Genres({ scope, onManage }: Readonly<{ scope: CinemaScope; onManage?: ManageCollection }>) {
-    const query = useCinemaGenres(scope);
-    const genres = useMemo(() => query.data?.pages.flatMap(page => page.Items || []) || [], [query.data]);
-    const { refetch, fetchNextPage, isFetchNextPageError } = query;
-    const retry = useCallback(() => {
-        void (isFetchNextPageError ? fetchNextPage() : refetch());
-    }, [fetchNextPage, isFetchNextPageError, refetch]);
-    const [ shownIds, setShownIds ] = useState<Record<string, string[]>>({});
-    const onShown = useCallback((genreId: string, ids: string[]) => {
-        setShownIds(current => current[genreId]?.join() === ids.join() ? current : { ...current, [genreId]: ids });
-    }, []);
-    const previousIds = useMemo(() => genres.map((_, index) => {
-        const previous = genres[index - 1]?.Id;
-        return previous && shownIds[previous] ? new Set(shownIds[previous]) : NO_ITEMS;
-    }), [genres, shownIds]);
-    const jumpTo = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
-        const id = event.currentTarget.dataset.genre;
-        document.querySelector(`[data-focus-region="genre:${id}"]`)?.scrollIntoView({
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-            block: 'start'
-        });
-    }, []);
-    return (
-        <>
-            {genres.length > 1 && (
-                <nav className='cinemaGenreChips' aria-label={globalize.translate('Genres')}>
-                    {genres.map(genre => <button key={genre.Id} type='button' className='cinemaChip'
-                        data-genre={genre.Id} onClick={jumpTo}>{genre.Name}</button>)}
-                </nav>
-            )}
-            <RequestState pending={query.isLoading} error={query.isError} retry={retry}
-                empty={query.isSuccess && !genres.length && !query.hasNextPage} />
-            {genres.map((genre, index) => <GenreRow key={genre.Id} scope={scope} genre={genre}
-                exclude={previousIds[index]} onShown={onShown} onManage={onManage} />)}
-            <InfiniteScroll query={query} queryKey={JSON.stringify(scope)} />
-        </>
     );
 }
 

@@ -69,6 +69,14 @@ describe('cinema application chrome', () => {
         }
     );
 
+    it('removes the cinema backdrop when the app is left', () => {
+        render('/home');
+        expect(document.documentElement.classList.contains('cinemaAppearance')).toBe(true);
+        act(() => root.unmount());
+        expect(document.documentElement.classList.contains('cinemaAppearance')).toBe(false);
+        root = createRoot(container);
+    });
+
     it.each(['/mypreferencesplayback', '/dashboard'])('retains navigation on %s', path => {
         render(path);
         expect(container.querySelector('header')).not.toBeNull();

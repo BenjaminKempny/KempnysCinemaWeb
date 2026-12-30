@@ -9,7 +9,6 @@ import {
     cinemaNextOffset,
     collectionIds,
     mergeCinemaContinue,
-    pickGenreItems,
     requireCinemaApi,
     requireCollectionManager
 } from './utils';
@@ -135,23 +134,5 @@ describe('collection validation', () => {
         expect(() => collectionIds([])).toThrow();
         expect(() => collectionIds(['valid', ' '])).toThrow();
         expect(collectionIds([' item ', 'item', 'second'])).toEqual(['item', 'second']);
-    });
-});
-
-describe('pickGenreItems', () => {
-    const items = Array.from({ length: 12 }, (_, i) => ({ Id: `m${i}` }));
-
-    it('caps the row and keeps the original order', () => {
-        expect(pickGenreItems(items, new Set()).map(i => i.Id)).toEqual(items.slice(0, 8).map(i => i.Id));
-    });
-
-    it('moves titles from the previous row behind fresh ones', () => {
-        const picked = pickGenreItems(items, new Set(['m0', 'm1'])).map(i => i.Id);
-        expect(picked).toEqual(['m2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9']);
-    });
-
-    it('falls back to repeated titles when too few fresh ones exist', () => {
-        const small = items.slice(0, 6);
-        expect(pickGenreItems(small, new Set(['m0', 'm1', 'm2'])).map(i => i.Id)).toEqual(['m3', 'm4', 'm5', 'm0', 'm1', 'm2']);
     });
 });

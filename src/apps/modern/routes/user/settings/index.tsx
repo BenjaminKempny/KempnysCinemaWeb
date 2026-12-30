@@ -14,12 +14,13 @@ import PlayCircleOutlined from '@mui/icons-material/PlayCircleOutlined';
 import PowerSettingsNewOutlined from '@mui/icons-material/PowerSettingsNewOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import TvOutlined from '@mui/icons-material/TvOutlined';
+import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import React, { type ReactNode, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import CinemaPage from 'apps/modern/features/home/CinemaPage';
 import { RequestState } from 'apps/modern/features/home/MediaCard';
-import { useCollectionOperationsDisabled } from 'apps/modern/features/home/settings';
+import { useCollectionOperationsDisabled, useCollectionsViewHidden } from 'apps/modern/features/home/settings';
 import { appHost } from 'components/apphost';
 import layoutManager from 'components/layoutManager';
 import { AppFeature } from 'constants/appFeature';
@@ -66,6 +67,10 @@ function CinemaOptions() {
     const toggleCollections = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
         currentSettings.disableCollectionOperations(event.target.checked);
     }, []);
+    const collectionsHidden = useCollectionsViewHidden();
+    const toggleCollectionsView = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+        currentSettings.hideCollectionsView(event.target.checked);
+    }, []);
 
     return (
         <section className='cinemaSettingsGroup' aria-label={globalize.translate('Collections')}>
@@ -78,6 +83,14 @@ function CinemaOptions() {
                         <small>{globalize.translate('CinemaDisableCollectionOperationsHelp')}</small>
                     </span>
                     <input type='checkbox' checked={collectionsLocked} onChange={toggleCollections} />
+                </label>
+                <label className='cinemaSettingsItem cinemaSettingsToggle'>
+                    <VisibilityOffOutlined />
+                    <span>
+                        {globalize.translate('CinemaHideCollectionsView')}
+                        <small>{globalize.translate('CinemaHideCollectionsViewHelp')}</small>
+                    </span>
+                    <input type='checkbox' checked={collectionsHidden} onChange={toggleCollectionsView} />
                 </label>
             </div>
         </section>

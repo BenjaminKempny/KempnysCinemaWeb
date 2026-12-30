@@ -1,3 +1,5 @@
+import { resolveDashboardTheme } from 'themes/dashboardTheme';
+
 import { useThemes } from './useThemes';
 import { useUserSettings } from './useUserSettings';
 
@@ -9,6 +11,6 @@ export function useUserTheme() {
 
     return {
         theme: theme || defaultTheme?.id || FALLBACK_THEME_ID,
-        dashboardTheme: dashboardTheme || defaultTheme?.id || FALLBACK_THEME_ID
+        dashboardTheme: resolveDashboardTheme(dashboardTheme || defaultTheme?.id || FALLBACK_THEME_ID) || FALLBACK_THEME_ID
     };
 }

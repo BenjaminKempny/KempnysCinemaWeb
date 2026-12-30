@@ -33,6 +33,8 @@ export const Component = () => {
         const { classList, dataset } = document.documentElement;
         classList.toggle('cinemaAppearance', isCinemaPage);
         dataset.cinemaAppearance = appearance;
+        // Other apps (e.g. the dashboard) must not inherit the cinema backdrop.
+        return () => classList.remove('cinemaAppearance');
     }, [appearance, isCinemaPage]);
 
     const isMediumScreen = useMediaQuery((t: Theme) => t.breakpoints.up('md'));

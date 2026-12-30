@@ -1,5 +1,6 @@
 import * as userSettings from './settings/userSettings';
 import skinManager from './themeManager';
+import { resolveDashboardTheme } from 'themes/dashboardTheme';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { pageClassOn } from 'utils/dashboard';
 import Events from 'utils/events.ts';
@@ -18,7 +19,7 @@ Events.on(ServerConnections, 'localusersignedin', () => {
 
 pageClassOn('viewbeforeshow', 'page', function () {
     if (this.classList.contains('type-interior')) {
-        skinManager.setTheme(userSettings.dashboardTheme());
+        skinManager.setTheme(resolveDashboardTheme(userSettings.dashboardTheme()));
     } else {
         skinManager.setTheme(userSettings.theme());
     }

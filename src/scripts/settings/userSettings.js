@@ -302,7 +302,21 @@ export class UserSettings {
             return this.set('disableCollectionOperations', val.toString(), false);
         }
 
-        return toBoolean(this.get('disableCollectionOperations', true), true);
+        return toBoolean(this.get('disableCollectionOperations', false), true);
+    }
+
+    /**
+     * Get or set the 'Hide Collections View' state. When enabled the collections tab of the
+     * cinema interface is hidden; collection grouping in the genre view stays available.
+     * @param {boolean|undefined} [val] - Flag to hide the collections view or undefined.
+     * @return {boolean} 'Hide Collections View' state.
+     */
+    hideCollectionsView(val) {
+        if (val !== undefined) {
+            return this.set('hideCollectionsView', val.toString(), false);
+        }
+
+        return toBoolean(this.get('hideCollectionsView', false), false);
     }
 
     /**
@@ -792,6 +806,7 @@ export const enableSimplePlayer = currentSettings.enableSimplePlayer.bind(curren
 export const enableThemeSongs = currentSettings.enableThemeSongs.bind(currentSettings);
 export const enableGenreHome = currentSettings.enableGenreHome.bind(currentSettings);
 export const disableCollectionOperations = currentSettings.disableCollectionOperations.bind(currentSettings);
+export const hideCollectionsView = currentSettings.hideCollectionsView.bind(currentSettings);
 export const cinemaAppearance = currentSettings.cinemaAppearance.bind(currentSettings);
 export const enableThemeVideos = currentSettings.enableThemeVideos.bind(currentSettings);
 export const enableFastFadein = currentSettings.enableFastFadein.bind(currentSettings);

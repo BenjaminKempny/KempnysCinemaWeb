@@ -16,6 +16,7 @@ import {
 } from 'apps/modern/features/home/librarySource';
 import type { CinemaMedia } from 'apps/modern/features/home/navigation';
 import CinemaPage from 'apps/modern/features/home/CinemaPage';
+import CollectionGroupingSettings from 'apps/modern/features/home/genres/CollectionGroupingSettings';
 import Loading from 'components/loading/LoadingComponent';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -77,6 +78,7 @@ export default function HomePreferences() {
                     <LibrarySource key={`${serverId}:${user.Id}:${media}`} media={media} serverId={serverId}
                         libraries={getCinemaLibraries(items, media)} />
                 ))}
+                {serverId && user?.Id && <CollectionGroupingSettings key={`${serverId}:${user.Id}`} serverId={serverId} />}
                 <Button component={Link} to='/home'>{globalize.translate('Home')}</Button>
             </Stack>
         </CinemaPage>

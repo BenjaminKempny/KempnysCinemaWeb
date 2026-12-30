@@ -89,14 +89,3 @@ export function collectionIds(ids: string[]): string[] {
     }
     return [...new Set(ids.map(id => id.trim()))];
 }
-
-/**
- * Picks up to `max` items for a genre row. Items already shown in the previous row come last,
- * and are only used when too few fresh titles remain, so no title is ever dropped from its genre.
- */
-export function pickGenreItems(items: BaseItemDto[], exclude: ReadonlySet<string>, max = 8, min = 6): BaseItemDto[] {
-    const fresh = items.filter(item => !item.Id || !exclude.has(item.Id));
-    const repeated = items.filter(item => item.Id && exclude.has(item.Id));
-    const picked = fresh.slice(0, max);
-    return picked.length >= min ? picked : [ ...picked, ...repeated.slice(0, min - picked.length) ].slice(0, max);
-}

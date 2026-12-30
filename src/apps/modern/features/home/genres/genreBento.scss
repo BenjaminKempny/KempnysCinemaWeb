@@ -1,0 +1,470 @@
+/* Genre bento canvas (level 1) and category view with grouped collections (level 2). */
+
+.bentoCanvas,
+.categoryView {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    min-width: 0;
+}
+
+/* Level 1: modular bento grid. Dense packing fills the holes left by large tiles. */
+.bentoGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(210px, 45%), 1fr));
+    grid-auto-rows: clamp(140px, 12vw, 200px);
+    grid-auto-flow: row dense;
+    gap: 16px;
+    min-width: 0;
+}
+
+.bentoTile {
+    position: relative;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 22px;
+    background: var(--cinema-placeholder-bg);
+    color: #fff;
+    text-decoration: none;
+    isolation: isolate;
+    transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.bentoTile-large {
+    grid-column: span 2;
+    grid-row: span 2;
+}
+
+.bentoTile-wide {
+    grid-column: span 2;
+}
+
+.bentoTile-skeleton {
+    background: var(--cinema-skeleton-bg);
+    background-size: 200% 100%;
+    animation: cinemaShimmer 2s ease-in-out infinite alternate;
+}
+
+.bentoTileImage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 320ms ease, transform 420ms ease;
+}
+
+.bentoTileImage.is-loaded {
+    opacity: 1;
+}
+
+.bentoTileImage-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--cinema-placeholder-art);
+    color: var(--cinema-muted);
+    opacity: 1;
+}
+
+.bentoTileImage-empty svg {
+    width: 44px;
+    height: 44px;
+}
+
+/* Text sits on a dark scrim in both appearances, so it stays light. */
+.bentoTileShade {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(to top, rgba(6, 10, 18, 0.9) 0%, rgba(6, 10, 18, 0.5) 42%, rgba(6, 10, 18, 0.06) 78%),
+        linear-gradient(to right, rgba(6, 10, 18, 0.35), transparent 65%);
+    pointer-events: none;
+}
+
+.bentoTileContent {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 18px;
+    pointer-events: none;
+}
+
+.bentoTileEyebrow {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Titles wrap instead of being cut off. */
+.bentoTileTitle {
+    font-size: clamp(1.05rem, 1.4vw, 1.35rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    text-wrap: balance;
+}
+
+.bentoTile-large .bentoTileContent {
+    gap: 10px;
+    padding: 24px 26px;
+}
+
+.bentoTile-large .bentoTileTitle {
+    font-size: clamp(1.6rem, 2.6vw, 2.5rem);
+}
+
+.bentoTileMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 0.85rem;
+}
+
+/* Level 2: category toolbar and entry bento. */
+.categoryToolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+}
+
+.categoryHeading {
+    min-width: 0;
+    margin: 0;
+    color: var(--cinema-text-heading);
+    font-size: clamp(1.8rem, 3vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+}
+
+.categoryHighlights {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, clamp(130px, 11vw, 190px));
+    gap: 16px;
+}
+
+.categoryHighlights > .bentoTile {
+    grid-column: auto;
+    grid-row: auto;
+}
+
+.categoryHighlights > .bentoTile-large {
+    grid-row: span 2;
+}
+
+.categoryHighlights > .bentoTile:only-child {
+    grid-column: 1 / -1;
+}
+
+.highlightTileLink {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    color: inherit;
+    text-decoration: none;
+}
+
+.highlightReroll {
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    inset-inline-end: 12px;
+}
+
+/* Level 2: calm poster grid; dense flow lets an opened collection span the next row. */
+.categoryGrid {
+    grid-auto-flow: row dense;
+}
+
+.categoryGrid .cinemaCardBody h3 {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.categorySkeleton {
+    aspect-ratio: 2 / 3;
+    border-radius: 14px;
+    background: var(--cinema-skeleton-bg);
+    background-size: 200% 100%;
+    animation: cinemaShimmer 2s ease-in-out infinite alternate;
+}
+
+/* Collection stack */
+.stackCardButton {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cinema-text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.stackCovers {
+    position: relative;
+    display: block;
+    margin: 12px 12px 0 0;
+}
+
+.stackCover {
+    transition: transform 220ms ease, filter 220ms ease;
+}
+
+.stackCover-0 {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.stackCover-1,
+.stackCover-2 {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    transform-origin: bottom left;
+}
+
+.stackCover-1 {
+    filter: brightness(0.72);
+    transform: translate(6px, -6px) rotate(2deg);
+}
+
+.stackCover-2 {
+    filter: brightness(0.5);
+    transform: translate(12px, -12px) rotate(4deg);
+}
+
+@media (hover: hover) {
+    .stackCardButton:hover .stackCover-1 {
+        transform: translate(9px, -9px) rotate(3.5deg);
+    }
+
+    .stackCardButton:hover .stackCover-2 {
+        transform: translate(16px, -16px) rotate(7deg);
+    }
+
+    .bentoTile:hover .bentoTileImage.is-loaded {
+        transform: scale(1.04);
+    }
+}
+
+/* stylelint-disable no-descending-specificity */
+.cinemaHome .stackCardButton:focus-visible .stackCover:not(.stackCover-0),
+.layout-tv .cinemaHome .stackCardButton:focus .stackCover:not(.stackCover-0) {
+    box-shadow: none;
+}
+
+.cinemaHome .stackCard.is-expanded .stackCover-0 {
+    box-shadow: 0 0 0 3px var(--cinema-primary), 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+/* stylelint-enable no-descending-specificity */
+
+/* Collection opened inline as a wide bento box */
+.collectionBento {
+    display: flex;
+    flex-direction: column;
+    grid-column: 1 / -1;
+    gap: 18px;
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid var(--cinema-border);
+    border-radius: 26px;
+    background: var(--cinema-surface-bg);
+    box-shadow: var(--cinema-section-shadow);
+    animation: bentoReveal 220ms ease-out;
+}
+
+.collectionBentoHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+}
+
+.collectionBento .collectionBentoHeader h3 {
+    margin: 4px 0;
+    color: var(--cinema-text-heading);
+    font-size: clamp(1.3rem, 2vw, 1.7rem);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.collectionBentoMeta {
+    margin: 0;
+    color: var(--cinema-muted);
+    font-size: 0.9rem;
+}
+
+.collectionBentoActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.collectionBentoParts {
+    display: grid;
+    grid-auto-columns: minmax(240px, 1fr);
+    grid-auto-flow: column;
+    gap: 16px;
+    margin: -6px;
+    padding: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    list-style: none;
+    scroll-snap-type: x proximity;
+    scrollbar-color: var(--cinema-scrollbar) transparent;
+    scrollbar-width: thin;
+}
+
+.collectionPart {
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.collectionPartLink {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: 18px;
+    background: var(--cinema-placeholder-bg);
+    color: #fff;
+    text-decoration: none;
+    transition: opacity 200ms ease, filter 200ms ease, box-shadow 200ms ease;
+}
+
+.collectionPartImage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.collectionPartBody {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 14px 16px;
+}
+
+.collectionPartTitle {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.collectionPartMeta {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.8rem;
+}
+
+.collectionPart.is-outside .collectionPartLink {
+    opacity: 0.55;
+    filter: saturate(0.4);
+}
+
+.cinemaHome .collectionPartLink:focus-visible,
+.layout-tv .cinemaHome .collectionPartLink:focus {
+    outline: 0;
+    box-shadow: 0 0 0 3px var(--cinema-primary);
+    opacity: 1;
+    filter: none;
+}
+
+@media (hover: hover) {
+    .collectionPart.is-outside .collectionPartLink:hover {
+        opacity: 1;
+        filter: none;
+    }
+}
+
+@keyframes bentoReveal {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Focus driven scrolling on TV must not fight snap points. */
+.layout-tv .collectionBentoParts {
+    scroll-snap-type: none;
+}
+
+@media (max-width: 700px) {
+    .bentoGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: 130px;
+        gap: 12px;
+    }
+
+    .categoryHighlights {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        grid-auto-rows: 170px;
+    }
+
+    .categoryHighlights > .bentoTile-large {
+        grid-row: auto;
+    }
+
+    .collectionBento {
+        padding: 16px;
+    }
+}
+
+/* Focus rings come last so they win over the layout rules above. */
+.cinemaHome .bentoTile:focus-visible,
+.cinemaHome .highlightTile:focus-within,
+.layout-tv .cinemaHome .bentoTile:focus {
+    z-index: 1;
+    outline: 0;
+    box-shadow: 0 0 0 3px var(--cinema-primary), 0 14px 32px rgba(0, 0, 0, 0.3);
+    transform: scale(1.02);
+}
+
+.cinemaHome .highlightTileLink:focus-visible,
+.layout-tv .cinemaHome .highlightTileLink:focus {
+    outline: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bentoTile,
+    .bentoTileImage,
+    .stackCover,
+    .collectionPartLink,
+    .collectionBento {
+        transition: none;
+        animation: none;
+    }
+
+    .cinemaHome .bentoTile:focus-visible,
+    .cinemaHome .highlightTile:focus-within,
+    .layout-tv .cinemaHome .bentoTile:focus {
+        transform: none;
+    }
+}

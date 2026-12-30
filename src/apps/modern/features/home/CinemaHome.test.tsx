@@ -18,7 +18,8 @@ const mocks = vi.hoisted(() => ({
     views: vi.fn(),
     settings: new Map<string, string>(),
     getSetting: vi.fn(),
-    setSetting: vi.fn()
+    setSetting: vi.fn(),
+    collectionsHidden: false
 }));
 
 vi.mock('hooks/useApi', () => ({ useApi: mocks.context }));
@@ -28,7 +29,11 @@ vi.mock('hooks/api/useUserViews', () => ({
 vi.mock('scripts/settings/userSettings', () => ({
     get: mocks.getSetting,
     set: mocks.setSetting,
-    currentSettings: { cinemaAppearance: () => 'dark', disableCollectionOperations: () => false },
+    currentSettings: {
+        cinemaAppearance: () => 'dark',
+        disableCollectionOperations: () => false,
+        hideCollectionsView: () => mocks.collectionsHidden
+    },
     disableCollectionOperations: () => false,
     cinemaAppearance: () => 'dark'
 }));
@@ -54,20 +59,29 @@ vi.mock('./HomeViews', () => ({
     ContinueWatching: (props: ViewProps) => <View name='continue' {...props} />,
     Catalog: (props: ViewProps) => <View name='catalog' {...props} />,
     Collections: (props: ViewProps) => <View name='collections' {...props} />,
-    CollectionContents: (props: ViewProps) => <View name='collection-content' {...props} />,
-    Genres: (props: ViewProps) => <View name='genres' {...props} />
+    CollectionContents: (props: ViewProps) => <View name='collection-content' {...props} />
 }));
+vi.mock('./genres/GenreBentoCanvas', () => ({
+    default: (props: ViewProps) => <View name='genres' {...props} />
+}));
+vi.mock('./genres/CategoryView', () => ({
+    default: (props: ViewProps) => <View name='category' {...props} />
+}));
+vi.mock('./genres/CollectionGroupingSettings', () => ({ default: () => null }));
 
 interface ViewProps {
     scope: CinemaScope;
     genreId?: string;
+    theme?: string;
+    decade?: number;
+    boxSetId?: string;
     id?: string;
     onManage?: (options: CollectionEditorOptions) => void;
 }
 
-function View({ name, scope, genreId, id, onManage }: ViewProps & { name: string }) {
+function View({ name, scope, genreId, theme, decade, boxSetId, id, onManage }: ViewProps & { name: string }) {
     return <section data-testid={name} data-media={scope.media} data-library={scope.libraryId}
-        data-genre={genreId} data-collection={id} data-can-manage={!!onManage} />;
+        data-genre={genreId} data-theme={theme} data-decade={decade} data-boxset={boxSetId} data-collection={id} data-can-manage={!!onManage} />;
 }
 
 function LocationProbe() {
@@ -99,6 +113,7 @@ function context(serverId = 'server-one', permissions: Partial<UserPolicy> = {})
 beforeEach(() => {
     Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { value: true, configurable: true });
     mocks.settings.clear();
+    mocks.collectionsHidden = false;
     mocks.context.mockReset().mockReturnValue(context());
     mocks.views.mockReset().mockResolvedValue({ Items: libraries });
     mocks.getSetting.mockReset().mockImplementation((key: string) => mocks.settings.get(key) ?? null);
@@ -272,7 +287,7 @@ describe('cinema navigation and views', () => {
 
     it.each([
         { view: 'collections', filter: 'collection=movie-box', child: 'collection-content', nextChild: 'collections' },
-        { view: 'genres', filter: 'genre=comedy', child: 'catalog', nextChild: 'genres' }
+        { view: 'genres', filter: 'genre=comedy', child: 'category', nextChild: 'genres' }
     ])('keeps the $view tab while clearing detail filters on sidebar media changes', async ({ view, filter, child, nextChild }) => {
         await renderHome(`/home?media=movies&view=${view}&${filter}&title=Old%20title`);
         expect(findView(child)).not.toBeNull();
@@ -305,9 +320,22 @@ describe('cinema navigation and views', () => {
         expect(findView('continue')).not.toBeNull();
     });
 
+    it('hides the collections tab and leaves its route when the collections section is turned off', async () => {
+        mocks.collectionsHidden = true;
+        await renderHome('/home?media=movies&view=collections&collection=box');
+        expect(findView('location')?.textContent).toBe('/home?media=movies&view=all');
+        expect(findView('catalog')).not.toBeNull();
+        expect(findView('collection-content')).toBeNull();
+        expect(container.querySelector('.cinemaTabs a[href*="view=collections"]')).toBeNull();
+        expect(container.querySelector('.cinemaTabs a[href*="view=genres"]')).not.toBeNull();
+    });
+
     it.each([
         { view: 'collections', detail: 'collection=box', child: 'collection-content', attribute: 'collection', id: 'box' },
-        { view: 'genres', detail: 'genre=comedy', child: 'catalog', attribute: 'genre', id: 'comedy' }
+        { view: 'genres', detail: 'genre=comedy', child: 'category', attribute: 'genre', id: 'comedy' },
+        { view: 'genres', detail: 'theme=short', child: 'category', attribute: 'theme', id: 'short' },
+        { view: 'genres', detail: 'decade=2000', child: 'category', attribute: 'decade', id: '2000' },
+        { view: 'genres', detail: 'boxset=set', child: 'category', attribute: 'boxset', id: 'set' }
     ])('does not render All-only sections in $view detail routes', async ({ view, detail, child, attribute, id }) => {
         await renderHome(`/home?media=movies&view=${view}&${detail}`);
         expect(findView(child)?.dataset[attribute]).toBe(id);
@@ -328,7 +356,9 @@ describe('cinema collection management permissions', () => {
         expect(findView('catalog')?.dataset.canManage).toBe(allowed);
         await clickLink('.cinemaTabs a[href*="view=collections"]');
         expect(findView('collections')?.dataset.canManage).toBe(allowed);
-        await clickLink('.cinemaTabs a[href*="view=genres"]');
-        expect(findView('genres')?.dataset.canManage).toBe(allowed);
+        act(() => root.unmount());
+        root = createRoot(container);
+        await renderHome('/home?media=movies&view=genres&genre=comedy');
+        expect(findView('category')?.dataset.canManage).toBe(allowed);
     });
 });

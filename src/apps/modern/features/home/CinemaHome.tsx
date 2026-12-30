@@ -2,7 +2,7 @@ import MovieOutlined from '@mui/icons-material/MovieOutlined';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 
 import Page from 'components/Page';
 import { clearBackdrop } from 'components/backdrop/backdrop';
@@ -14,13 +14,15 @@ import * as userSettings from 'scripts/settings/userSettings';
 import Events from 'utils/events';
 
 import CollectionManager, { type CollectionEditorOptions } from './CollectionManager';
-import { Catalog, CollectionContents, Collections, ContinueWatching, Genres, Spotlight } from './HomeViews';
+import CategoryView from './genres/CategoryView';
+import GenreBentoCanvas from './genres/GenreBentoCanvas';
+import { Catalog, CollectionContents, Collections, ContinueWatching, Spotlight } from './HomeViews';
 import { RequestState } from './MediaCard';
 import { cinemaUrl, readCinemaLocation, type CinemaView } from './navigation';
 import { cinemaLibrarySettingKey, getCinemaLibraries, getCinemaLibraryId, useCinemaLibraries } from './librarySource';
 import CinemaSidebar from './CinemaSidebar';
 import NavPill, { useNavPill } from './NavPill';
-import { useCinemaAppearance, useCollectionOperationsDisabled } from './settings';
+import { useCinemaAppearance, useCollectionOperationsDisabled, useCollectionsViewHidden } from './settings';
 import useCinemaFocus from './useCinemaFocus';
 
 import './cinema.scss';
@@ -36,12 +38,14 @@ function CinemaContent() {
     const focusRoot = useCinemaFocus();
     const { user, __legacyApiClient__: client } = useApi();
     const [ params ] = useSearchParams();
-    const { media, view, collectionId, genreId, title } = readCinemaLocation(params);
+    const { media, view, collectionId, genreId, theme, decade, boxSetId, title } = readCinemaLocation(params);
+    const category = genreId || theme || decade || boxSetId;
     const key = cinemaLibrarySettingKey(client?.serverId() || '', media);
     const [ savedId ] = useState<string | null>(() => userSettings.get(key, false));
     const [ editor, setEditor ] = useState<CollectionEditorOptions>();
     const appearance = useCinemaAppearance();
     const collectionsLocked = useCollectionOperationsDisabled();
+    const tabs = useCollectionsViewHidden() ? TABS.filter(tab => tab.view !== 'collections') : TABS;
     const views = useCinemaLibraries();
     const libraries = getCinemaLibraries(views.data?.Items || [], media);
     const libraryId = getCinemaLibraryId(libraries, savedId);
@@ -50,8 +54,11 @@ function CinemaContent() {
         && !!(user?.Policy?.IsAdministrator || user?.Policy?.EnableCollectionManagement);
     const manage = canManage ? setEditor : undefined;
     const mediaTitle = globalize.translate(media === 'movies' ? 'Movies' : 'Shows');
-    const isDetail = !!(collectionId || genreId);
-    const contentKey = `${media}:${libraryId}:${view}:${collectionId || genreId || ''}`;
+    const isDetail = !!(collectionId || category);
+    // The category view brings its own toolbar with the way back to the genres.
+    const isCategory = view === 'genres' && !!category;
+    const detailKey = collectionId || (category ? [ genreId, theme, decade, boxSetId ].join(':') : '');
+    const contentKey = `${media}:${libraryId}:${view}:${detailKey}`;
     const retryViews = useCallback(() => {
         void views.refetch();
     }, [views]);
@@ -88,19 +95,19 @@ function CinemaContent() {
                         <nav ref={tabsRef} className='cinemaTabs focuscontainer-x' data-focus-region='tabs'
                             aria-label={globalize.translate('CinemaBrowse')}>
                             <NavPill pillRef={pillRef} />
-                            {TABS.map(tab => <Link key={tab.view} to={cinemaUrl(media, tab.view)} onFocus={onHeaderFocus}
+                            {tabs.map(tab => <Link key={tab.view} to={cinemaUrl(media, tab.view)} onFocus={onHeaderFocus}
                                 onKeyDown={onTabsKeyDown}
                                 aria-current={view === tab.view ? 'page' : undefined}>{globalize.translate(tab.label)}</Link>)}
                         </nav>
                     </header>
                     <div className='cinemaContent'>
-                        <div className='cinemaToolbar'>
+                        {!isCategory && <div className='cinemaToolbar'>
                             {isDetail ? (
                                 <Link className='cinemaButton' to={cinemaUrl(media, view)}><ArrowBackRounded />{globalize.translate('ButtonBack')}</Link>
                             ) : (
                                 <h1 className='cinemaHeading'>{mediaTitle}</h1>
                             )}
-                        </div>
+                        </div>}
                         <RequestState pending={views.isPending} error={views.isError} retry={retryViews} />
                         {!views.isPending && !views.isError && !libraryId && <div className='cinemaEmpty'>
                             <MovieOutlined aria-hidden='true' />
@@ -120,9 +127,10 @@ function CinemaContent() {
                                 <CollectionContents scope={scope} id={collectionId} onManage={manage} /> :
                                 <Collections scope={scope} onManage={manage} />
                             )}
-                            {view === 'genres' && (genreId ?
-                                <Catalog scope={scope} title={title || globalize.translate('Genres')} genreId={genreId} onManage={manage} /> :
-                                <Genres scope={scope} onManage={manage} />
+                            {view === 'genres' && (isCategory ?
+                                <CategoryView scope={scope} genreId={genreId || undefined} theme={theme || undefined}
+                                    decade={decade || undefined} boxSetId={boxSetId || undefined} title={title} onManage={manage} /> :
+                                <GenreBentoCanvas scope={scope} />
                             )}
                             {editor && <CollectionManager scope={scope} options={editor} onClose={closeEditor} />}
                         </div>}
@@ -136,7 +144,8 @@ function CinemaContent() {
 export default function CinemaHome() {
     const { api, user } = useApi();
     const [ params ] = useSearchParams();
-    const { media } = readCinemaLocation(params);
+    const { media, view } = readCinemaLocation(params);
+    const collectionsHidden = useCollectionsViewHidden();
     const queryClient = useQueryClient();
 
     useEffect(() => {
@@ -148,6 +157,7 @@ export default function CinemaHome() {
         return () => Events.off(playbackManager, 'playbackstop', refresh);
     }, [api?.basePath, user?.Id, queryClient]);
 
+    if (collectionsHidden && view === 'collections') return <Navigate to={cinemaUrl(media, 'all')} replace />;
     if (!api || !user?.Id) return <RequestState pending />;
     return <CinemaContent key={`${api.basePath}:${user.Id}:${media}`} />;
 }

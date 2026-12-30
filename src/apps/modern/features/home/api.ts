@@ -1,5 +1,4 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
-import type { GenreApiGetGenresRequest } from '@jellyfin/sdk/lib/generated-client/api/genre-api';
 import type { LibraryApiGetItemsRequest, LibraryApiGetResumeItemsRequest } from '@jellyfin/sdk/lib/generated-client/api/library-api';
 import type { ShowApiGetNextUpRequest } from '@jellyfin/sdk/lib/generated-client/api/show-api';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
@@ -9,9 +8,7 @@ import type { CollectionCreationResult } from '@jellyfin/sdk/lib/generated-clien
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
-import { SortOrder } from '@jellyfin/sdk/lib/generated-client/models/sort-order';
 import { getCollectionApi } from '@jellyfin/sdk/lib/utils/api/collection-api';
-import { getGenreApi } from '@jellyfin/sdk/lib/utils/api/genre-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import {
@@ -32,7 +29,6 @@ import {
     CINEMA_IMAGES,
     type CinemaScope,
     cinemaItemParams,
-    cinemaItemType,
     cinemaNextOffset,
     collectionIds,
     mergeCinemaContinue,
@@ -44,8 +40,8 @@ export type { CinemaScope } from './utils';
 
 const TEN_MINUTES = 10 * 60 * 1000;
 const COLLECTION_PAGE_SIZE = 12;
-const cinemaKey = (api?: Api, userId?: string) => ['CinemaHome', api?.basePath, userId] as const;
-const canFetch = (api: Api | undefined, userId: string | undefined, scope: CinemaScope) =>
+export const cinemaKey = (api?: Api, userId?: string) => ['CinemaHome', api?.basePath, userId] as const;
+export const canFetch = (api: Api | undefined, userId: string | undefined, scope: CinemaScope) =>
     !!api && !!userId && !!scope.libraryId;
 
 export function getCinemaItemsQuery(
@@ -140,34 +136,6 @@ export function getCinemaContinueQuery(api: Api | undefined, userId: string | un
 export function useCinemaContinue(scope: CinemaScope) {
     const { api, user } = useApi();
     return useQuery(getCinemaContinueQuery(api, user?.Id, scope));
-}
-
-export function getCinemaGenresQuery(api: Api | undefined, userId: string | undefined, scope: CinemaScope) {
-    const params: GenreApiGetGenresRequest = {
-        userId,
-        parentId: scope.libraryId,
-        includeItemTypes: [cinemaItemType(scope)],
-        sortBy: [ItemSortBy.SortName],
-        sortOrder: [SortOrder.Ascending],
-        enableTotalRecordCount: false,
-        limit: 8
-    };
-    return infiniteQueryOptions({
-        queryKey: [...cinemaKey(api, userId), 'Genres', scope, params],
-        queryFn: async ({ pageParam, signal }): Promise<BaseItemDtoQueryResult> => {
-            const response = await getGenreApi(requireCinemaApi(api, userId, scope))
-                .getGenres({ ...params, startIndex: pageParam }, { signal });
-            return response.data;
-        },
-        initialPageParam: 0,
-        getNextPageParam: (page, _pages, offset) => cinemaNextOffset(page, offset, 8),
-        enabled: canFetch(api, userId, scope)
-    });
-}
-
-export function useCinemaGenres(scope: CinemaScope) {
-    const { api, user } = useApi();
-    return useInfiniteQuery(getCinemaGenresQuery(api, user?.Id, scope));
 }
 
 interface CinemaCollectionPage extends BaseItemDtoQueryResult {

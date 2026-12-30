@@ -12,7 +12,6 @@ import { useApi } from 'hooks/useApi';
 import {
     getCinemaCollectionsQuery,
     getCinemaContinueQuery,
-    getCinemaGenresQuery,
     getCinemaHeroQuery,
     getCinemaItemsQuery,
     useCinemaCollectionMutations
@@ -22,7 +21,6 @@ const requests = vi.hoisted(() => ({
     getItems: vi.fn(),
     getResumeItems: vi.fn(),
     getNextUp: vi.fn(),
-    getGenres: vi.fn(),
     createCollection: vi.fn(),
     addToCollection: vi.fn(),
     removeFromCollection: vi.fn()
@@ -33,9 +31,6 @@ vi.mock('@jellyfin/sdk/lib/utils/api/library-api', () => ({
 }));
 vi.mock('@jellyfin/sdk/lib/utils/api/show-api', () => ({
     getShowApi: () => ({ getNextUp: requests.getNextUp })
-}));
-vi.mock('@jellyfin/sdk/lib/utils/api/genre-api', () => ({
-    getGenreApi: () => ({ getGenres: requests.getGenres })
 }));
 vi.mock('@jellyfin/sdk/lib/utils/api/collection-api', () => ({
     getCollectionApi: () => ({
@@ -86,7 +81,6 @@ describe('cinema query scope and pagination', () => {
             expect(getCinemaItemsQuery(currentApi, userId, scope).enabled).toBe(false);
             expect(getCinemaHeroQuery(currentApi, userId, scope).enabled).toBe(false);
             expect(getCinemaContinueQuery(currentApi, userId, scope).enabled).toBe(false);
-            expect(getCinemaGenresQuery(currentApi, userId, scope).enabled).toBe(false);
             expect(getCinemaCollectionsQuery(client, currentApi, userId, scope).enabled).toBe(false);
         }
         expect(getCinemaItemsQuery(api, 'user', movies, {}, false).enabled).toBe(false);
@@ -97,7 +91,6 @@ describe('cinema query scope and pagination', () => {
             getCinemaItemsQuery(api, 'user', movies),
             getCinemaHeroQuery(api, 'user', movies),
             getCinemaContinueQuery(api, 'user', movies),
-            getCinemaGenresQuery(api, 'user', movies),
             getCinemaCollectionsQuery(client, api, 'user', movies)
         ];
         queries.forEach(query => {
@@ -142,22 +135,6 @@ describe('cinema query scope and pagination', () => {
         }), { signal: expect.any(AbortSignal) });
         expect(observer.getCurrentResult().data?.pages[0].Items).toEqual([{ Id: 'empty' }, { Id: 'mixed' }]);
         expect(requests.getItems).toHaveBeenCalledTimes(2);
-    });
-
-    it('requests eight alphabetical, media-scoped genres at each offset', async () => {
-        requests.getGenres.mockResolvedValue({ data: { Items: Array.from({ length: 8 }, (_, index) => ({ Id: String(index) })) } });
-        const observer = new InfiniteQueryObserver(client, getCinemaGenresQuery(api, 'user', series));
-        await observer.fetchNextPage();
-        await observer.fetchNextPage();
-        expect(requests.getGenres).toHaveBeenLastCalledWith(expect.objectContaining({
-            limit: 8,
-            startIndex: 8,
-            parentId: series.libraryId,
-            userId: 'user',
-            includeItemTypes: [BaseItemKind.Series],
-            sortBy: ['SortName'],
-            sortOrder: ['Ascending']
-        }), { signal: expect.any(AbortSignal) });
     });
 
     it('aborts an in-flight item request when cancelled', async () => {
