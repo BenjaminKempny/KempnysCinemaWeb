@@ -13,6 +13,8 @@ import globalize from 'lib/globalize';
 import * as userSettings from 'scripts/settings/userSettings';
 import Events from 'utils/events';
 
+import MovieQuiz from '../quiz/MovieQuiz';
+
 import CollectionManager, { type CollectionEditorOptions } from './CollectionManager';
 import CategoryView from './genres/CategoryView';
 import GenreBentoCanvas from './genres/GenreBentoCanvas';
@@ -30,6 +32,7 @@ import './cinemaMaterial.scss';
 
 const TABS: { view: CinemaView; label: string }[] = [
     { view: 'all', label: 'All' },
+    { view: 'quiz', label: 'QuizTitle' },
     { view: 'collections', label: 'Collections' },
     { view: 'genres', label: 'Genres' }
 ];
@@ -45,7 +48,9 @@ function CinemaContent() {
     const [ editor, setEditor ] = useState<CollectionEditorOptions>();
     const appearance = useCinemaAppearance();
     const collectionsLocked = useCollectionOperationsDisabled();
-    const tabs = useCollectionsViewHidden() ? TABS.filter(tab => tab.view !== 'collections') : TABS;
+    const collectionsHidden = useCollectionsViewHidden();
+    const tabs = TABS.filter(tab => !(tab.view === 'collections' && collectionsHidden)
+        && !(tab.view === 'quiz' && media !== 'movies'));
     const views = useCinemaLibraries();
     const libraries = getCinemaLibraries(views.data?.Items || [], media);
     const libraryId = getCinemaLibraryId(libraries, savedId);
@@ -123,6 +128,7 @@ function CinemaContent() {
                                 <ContinueWatching scope={scope} />
                                 <Catalog scope={scope} title={globalize.translate(media === 'movies' ? 'CinemaAllMovies' : 'CinemaAllSeries')} onManage={manage} />
                             </>}
+                            {view === 'quiz' && <MovieQuiz />}
                             {view === 'collections' && (collectionId ?
                                 <CollectionContents scope={scope} id={collectionId} onManage={manage} /> :
                                 <Collections scope={scope} onManage={manage} />

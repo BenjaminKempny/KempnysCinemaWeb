@@ -8,6 +8,11 @@ describe('cinema navigation', () => {
         });
     });
 
+    it('offers the quiz view for movies only', () => {
+        expect(readCinemaLocation(new URLSearchParams('media=movies&view=quiz')).view).toBe('quiz');
+        expect(readCinemaLocation(new URLSearchParams('media=series&view=quiz')).view).toBe('all');
+    });
+
     it('keeps a collection and its encoded title in the selected media context', () => {
         const url = cinemaUrl('series', 'collections', { collection: '123', title: 'Sci-Fi & Fantasy' });
         expect(readCinemaLocation(new URLSearchParams(url.split('?')[1]))).toEqual({

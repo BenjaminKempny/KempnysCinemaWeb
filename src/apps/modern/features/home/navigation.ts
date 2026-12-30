@@ -1,11 +1,13 @@
 export type CinemaMedia = 'movies' | 'series';
-export type CinemaView = 'all' | 'collections' | 'genres';
+export type CinemaView = 'all' | 'quiz' | 'collections' | 'genres';
 export type CinemaTheme = 'short' | 'top';
 
 export function readCinemaLocation(params: URLSearchParams) {
     const media: CinemaMedia = params.get('media') === 'series' ? 'series' : 'movies';
     const requestedView = params.get('view');
-    const view: CinemaView = requestedView === 'collections' || requestedView === 'genres' ? requestedView : 'all';
+    // The movie quiz only exists for movies; shows fall back to the overview.
+    const view: CinemaView = requestedView === 'collections' || requestedView === 'genres'
+        || (requestedView === 'quiz' && media === 'movies') ? requestedView : 'all';
     const requestedTheme = params.get('theme');
     const decade = Number(params.get('decade'));
     return {

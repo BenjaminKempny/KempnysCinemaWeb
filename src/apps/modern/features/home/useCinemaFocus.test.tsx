@@ -17,13 +17,13 @@ vi.mock('components/focusManager', () => ({
 }));
 
 let navigate: NavigateFunction;
-function TestPage({ loading = false, reversed = false }: Readonly<{ loading?: boolean; reversed?: boolean }>) {
+function TestPage({ loading = false, reversed = false, manual = false }: Readonly<{ loading?: boolean; reversed?: boolean; manual?: boolean }>) {
     const ref = useCinemaFocus();
     navigate = useNavigate();
     const ids = reversed ? ['second', 'first'] : ['first', 'second'];
     return <div ref={ref}>
         <nav className='cinemaTabs'><Link to='/home' aria-current='page'>All</Link></nav>
-        {loading ? <div role='status'>Loading</div> : <div className='cinemaContent'>
+        {loading ? <div role='status'>Loading</div> : <div className='cinemaContent' data-focus-manual={manual || undefined}>
             {ids.map(id => <Link key={id} id={id} to={`/details?id=${id}`}>{id}</Link>)}
             <section data-focus-region='continue'>
                 <Link id='duplicate' to='/details?id=second'>second</Link>
@@ -53,11 +53,11 @@ describe('Cinema TV focus', () => {
         vi.unstubAllGlobals();
     });
 
-    async function render(loading = false, reversed = false) {
+    async function render(loading = false, reversed = false, manual = false) {
         await act(async () => {
             root.render(<MemoryRouter initialEntries={[{ pathname: '/home', key: expect.getState().currentTestName }]} future={future}>
                 <Routes>
-                    <Route path='/home' element={<TestPage loading={loading} reversed={reversed} />} />
+                    <Route path='/home' element={<TestPage loading={loading} reversed={reversed} manual={manual} />} />
                     <Route path='/details' element={<div>Details</div>} />
                 </Routes>
             </MemoryRouter>);
@@ -137,5 +137,16 @@ describe('Cinema TV focus', () => {
             if (selected) selected.hidden = true;
         });
         expect(document.activeElement?.textContent).toBe('All');
+    });
+
+    it('leaves focus to views that manage it themselves', async () => {
+        await render(false, false, true);
+        expect(document.activeElement?.textContent).toBe('All');
+        const selected = document.getElementById('second');
+        selected?.focus();
+        await act(async () => {
+            selected?.remove();
+        });
+        expect(document.activeElement).toBe(document.body);
     });
 });

@@ -48,6 +48,8 @@ export default function useCinemaFocus() {
             // Do not take focus from a dialog, player, or the user's current selection.
             if (active instanceof HTMLElement && active !== document.body
                 && focusManager.isCurrentlyFocusable(active)) return;
+            // Views such as the movie quiz move focus themselves once the user is interacting with them.
+            if (saved && root.querySelector('[data-focus-manual]')) return;
 
             const elements: HTMLElement[] = focusManager.getFocusableElements(root);
             const savedKey = saved?.key;
