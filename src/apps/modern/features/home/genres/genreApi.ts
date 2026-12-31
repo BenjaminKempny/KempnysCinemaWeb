@@ -16,9 +16,10 @@ import { useApi } from 'hooks/useApi';
 import * as userSettings from 'scripts/settings/userSettings';
 
 import { canFetch, cinemaKey } from '../api';
+import { CINEMA_THEMES, DISCOVER_GROUPS, type CinemaTheme, type DiscoverGroup, type GenreSection } from '../navigation';
 import { useUserSetting } from '../settings';
 import { type CinemaScope, cinemaItemParams, requireCinemaApi } from '../utils';
-import { buildCollectionIndex, type CinemaCollection, sortMembers } from './grouping';
+import { buildCollectionIndex, type CinemaCollection, type CinemaPeople, type CinemaPerson, sortMembers } from './grouping';
 
 const TEN_MINUTES = 10 * 60 * 1000;
 const THIRTY_MINUTES = 30 * 60 * 1000;
@@ -129,6 +130,59 @@ export function getCinemaCollectionIndexQuery(api: Api | undefined, userId: stri
     });
 }
 
+/** Only the leading actors of a title count, so cameos and extras do not make anyone a regular. */
+const ACTORS_PER_TITLE = 12;
+const PERSON_TYPES: Record<string, DiscoverGroup> = { Director: 'directors', Actor: 'actors' };
+
+type PeopleIndex = Record<DiscoverGroup, Map<string, CinemaPerson>>;
+
+function addCredits(people: PeopleIndex, item: BaseItemDto & { Id: string }) {
+    let actors = 0;
+    for (const credit of item.People ?? []) {
+        const group = credit.Type ? PERSON_TYPES[credit.Type] : undefined;
+        if (!group || !credit.Id || !credit.Name) continue;
+        actors += group === 'actors' ? 1 : 0;
+        if (group === 'actors' && actors > ACTORS_PER_TITLE) continue;
+        const person = people[group].get(credit.Id) ?? { id: credit.Id, name: credit.Name, itemIds: [] };
+        if (!person.itemIds.includes(item.Id)) person.itemIds.push(item.Id);
+        people[group].set(credit.Id, person);
+    }
+}
+
+/** Groups the credits of the library's titles into directors and actors. */
+export function collectPeople(items: readonly BaseItemDto[]): CinemaPeople {
+    const people: PeopleIndex = { directors: new Map(), actors: new Map() };
+    for (const item of items) {
+        if (item.Id) addCredits(people, item as BaseItemDto & { Id: string });
+    }
+    return { directors: [...people.directors.values()], actors: [...people.actors.values()] };
+}
+
+/**
+ * Jellyfin cannot list the people of one library, so their credits are read from the titles. That payload is large,
+ * which is why it is a separate query that only runs while a people group is enabled.
+ */
+export function getCinemaPeopleQuery(api: Api | undefined, userId: string | undefined, scope: CinemaScope) {
+    const params = indexParams(scope, userId, { fields: [ItemFields.People], enableImages: false, enableUserData: false });
+    return queryOptions({
+        queryKey: [...cinemaKey(api, userId), 'People', scope, params],
+        queryFn: async ({ signal }): Promise<CinemaPeople> => {
+            const libraryApi = getLibraryApi(requireCinemaApi(api, userId, scope));
+            return collectPeople(await fetchAllItems(async startIndex => (await libraryApi.getItems({ ...params, startIndex }, { signal })).data));
+        },
+        enabled: canFetch(api, userId, scope),
+        staleTime: THIRTY_MINUTES,
+        gcTime: THIRTY_MINUTES,
+        refetchOnWindowFocus: false
+    });
+}
+
+export function useCinemaPeople(scope: CinemaScope, enabled = true) {
+    const { api, user } = useApi();
+    const options = getCinemaPeopleQuery(api, user?.Id, scope);
+    return useQuery({ ...options, enabled: options.enabled !== false && enabled });
+}
+
 export function usePrefetchCollectionIndex(scope: CinemaScope) {
     const { api, user } = useApi();
     const queryClient = useQueryClient();
@@ -141,6 +195,10 @@ export function usePrefetchCollectionIndex(scope: CinemaScope) {
 
 export const groupingExcludedKey = (serverId: string) => `cinemaGroupingExcluded:${serverId}`;
 export const collectionGenresKey = (serverId: string) => `cinemaCollectionGenres:${serverId}`;
+export const hiddenCollectionsKey = (serverId: string) => `cinemaCollectionsHidden:${serverId}`;
+/** Set once the three collection columns are stored independently of each other. */
+export const collectionMatrixKey = (serverId: string) => `cinemaCollectionMatrix:${serverId}`;
+export const discoverAutoKey = (category: DiscoverAuto) => `cinemaDiscoverAuto:${category}`;
 export const DECADE_GENRES_KEY = 'cinemaDecadeGenres';
 export const hiddenGenresKey = (serverId: string) => `cinemaHiddenGenres:${serverId}`;
 
@@ -161,22 +219,62 @@ function useServerIdSet(keyFor: (serverId: string) => string): ReadonlySet<strin
     return useMemo(() => new Set(parseExcluded(raw)), [raw]);
 }
 
+function useServerFlag(keyFor: (serverId: string) => string) {
+    const { __legacyApiClient__: client } = useApi();
+    const key = keyFor(client?.serverId() || '');
+    return useUserSetting(() => userSettings.get(key, false) === 'true');
+}
+
+/** Which collections show up as a stack, under "Collections" and under "Discover". */
+export interface CollectionRoles {
+    /** Collections that never become a stack. */
+    excluded: ReadonlySet<string>;
+    /** Collections left out of the "Collections" section. */
+    hidden: ReadonlySet<string>;
+    discover: ReadonlySet<string>;
+}
+
+/**
+ * The stored collection roles. "Discover" collections used to be hidden from "Collections" and never stacked;
+ * until the user edits the roles, that earlier behaviour is derived from the "Discover" selection.
+ */
+export function useCollectionRoles(): CollectionRoles {
+    const excluded = useServerIdSet(groupingExcludedKey);
+    const hidden = useServerIdSet(hiddenCollectionsKey);
+    const discover = useServerIdSet(collectionGenresKey);
+    const migrated = useServerFlag(collectionMatrixKey);
+    return useMemo(() => (migrated ?
+        { excluded, hidden, discover } :
+        { excluded: new Set([ ...excluded, ...discover ]), hidden: discover, discover }),
+    [discover, excluded, hidden, migrated]);
+}
+
+export function setCollectionRoles(serverId: string, roles: CollectionRoles) {
+    storeIds(groupingExcludedKey(serverId), [...roles.excluded]);
+    storeIds(hiddenCollectionsKey(serverId), [...roles.hidden]);
+    storeIds(collectionGenresKey(serverId), [...roles.discover]);
+    userSettings.set(collectionMatrixKey(serverId), 'true', false);
+}
+
+/** The computed "Discover" categories; each can be turned off on its own. */
+export type DiscoverAuto = CinemaTheme | DiscoverGroup;
+export const DISCOVER_AUTOS: readonly DiscoverAuto[] = [ ...CINEMA_THEMES, ...DISCOVER_GROUPS ];
+
+const readAutos = () => Object.fromEntries(DISCOVER_AUTOS.map(category =>
+    [ category, userSettings.get(discoverAutoKey(category), false) !== 'false' ])) as Record<DiscoverAuto, boolean>;
+
+/** Which computed "Discover" categories are on; all of them unless the user turned them off. */
+export function useDiscoverAutos(): Readonly<Record<DiscoverAuto, boolean>> {
+    const serialized = useUserSetting(() => JSON.stringify(readAutos()));
+    return useMemo(() => JSON.parse(serialized) as Record<DiscoverAuto, boolean>, [serialized]);
+}
+
+export function setDiscoverAuto(category: DiscoverAuto, enabled: boolean) {
+    userSettings.set(discoverAutoKey(category), String(enabled), false);
+}
+
 const storeIds = (key: string, ids: readonly string[]) =>
     userSettings.set(key, JSON.stringify([...new Set(ids)].sort((a, b) => a.localeCompare(b))), false);
-
-/** IDs of collections the user does not want to group, stored per server. */
-export const useExcludedCollections = () => useServerIdSet(groupingExcludedKey);
-
-export function setExcludedCollections(serverId: string, ids: readonly string[]) {
-    storeIds(groupingExcludedKey(serverId), ids);
-}
-
-/** IDs of collections shown as their own genre tile, stored per server; none by default. */
-export const useCollectionGenres = () => useServerIdSet(collectionGenresKey);
-
-export function setCollectionGenres(serverId: string, ids: readonly string[]) {
-    storeIds(collectionGenresKey(serverId), ids);
-}
 
 /** IDs of genres the user hid from the genre overview, stored per server; none by default. */
 export const useHiddenGenres = () => useServerIdSet(hiddenGenresKey);
@@ -185,25 +283,39 @@ export function setHiddenGenres(serverId: string, ids: readonly string[]) {
     storeIds(hiddenGenresKey(serverId), ids);
 }
 
-/** Release decades appear as genre tiles unless the user turned them off. */
-export function useDecadeGenres() {
-    return useUserSetting(() => userSettings.get(DECADE_GENRES_KEY, false) !== 'false');
+/** The decades switch keeps its earlier key, so a previous "no decades" choice carries over. */
+export const genreSectionKey = (section: GenreSection) =>
+    (section === 'decades' ? DECADE_GENRES_KEY : `cinemaGenreSection:${section}`);
+
+const readSections = (): Record<GenreSection, boolean> => ({
+    genres: userSettings.get(genreSectionKey('genres'), false) !== 'false',
+    decades: userSettings.get(genreSectionKey('decades'), false) !== 'false',
+    collections: userSettings.get(genreSectionKey('collections'), false) !== 'false',
+    discover: userSettings.get(genreSectionKey('discover'), false) !== 'false'
+});
+
+/** Which sections the genres overview offers; every section is on unless the user turned it off. */
+export function useGenreSections(): Readonly<Record<GenreSection, boolean>> {
+    const serialized = useUserSetting(() => JSON.stringify(readSections()));
+    return useMemo(() => JSON.parse(serialized) as Record<GenreSection, boolean>, [serialized]);
 }
 
-export function setDecadeGenres(enabled: boolean) {
-    userSettings.set(DECADE_GENRES_KEY, String(enabled), false);
+export function setGenreSectionVisible(section: GenreSection, visible: boolean) {
+    userSettings.set(genreSectionKey(section), String(visible), false);
 }
 
-export function useCinemaCollectionIndex(scope: CinemaScope, enabled = true) {
+/**
+ * The collection index for grouping. `openedId` is a collection whose own titles are being shown,
+ * so they are listed one by one instead of being stacked into that very collection again.
+ */
+export function useCinemaCollectionIndex(scope: CinemaScope, enabled = true, openedId?: string) {
     const { api, user } = useApi();
     const options = getCinemaCollectionIndexQuery(api, user?.Id, scope);
     const query = useQuery({ ...options, enabled: options.enabled !== false && enabled });
-    const excluded = useExcludedCollections();
-    const genres = useCollectionGenres();
-    // A collection used as a genre would swallow its whole category into one stack, so it never groups.
+    const { excluded } = useCollectionRoles();
     const index = useMemo(
-        () => query.data ? buildCollectionIndex(query.data, new Set([ ...excluded, ...genres ])) : undefined,
-        [query.data, excluded, genres]
+        () => query.data ? buildCollectionIndex(query.data, new Set([ ...excluded, ...(openedId ? [openedId] : []) ])) : undefined,
+        [query.data, excluded, openedId]
     );
     return { query, index };
 }

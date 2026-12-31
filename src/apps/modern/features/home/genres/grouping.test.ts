@@ -10,13 +10,14 @@ import {
     pickBackdrop,
     pickHighlights,
     placeBento,
-    sizeCluster,
-    rankCategories,
+    sectionBackdrops,
+    sizeByCount,
     sortByName,
     sortMembers,
-    summarizeCollectionGenres,
+    summarizeCollections,
     summarizeDecades,
-    summarizeGenres
+    summarizeGenres,
+    summarizePeople
 } from './grouping';
 
 const genre = (id: string) => ({ Id: id, Name: id.toUpperCase() });
@@ -53,10 +54,15 @@ describe('genre summaries', () => {
 
     it('keeps the ranking per chunk while rotating where the large and wide tiles sit', () => {
         const ranked = Array.from({ length: 12 }, (_, index) => `g${index}`);
-        expect(arrangeBento(ranked, ['short', 'top']).map(({ tile, size }) => `${tile}:${size[0]}`)).toEqual([
-            'g0:l', 'g1:s', 'g2:s', 'short:w', 'top:w', 'g3:s', 'g4:s',
-            'g8:s', 'g9:s', 'g5:l', 'g6:w', 'g10:s', 'g11:s', 'g7:w'
+        expect(arrangeBento(ranked).map(({ tile, size }) => `${tile}:${size[0]}`)).toEqual([
+            'g0:l', 'g1:w', 'g4:s', 'g2:w', 'g5:s', 'g3:w', 'g6:s',
+            'g8:w', 'g11:s', 'g7:l', 'g9:w', 'g10:w'
         ]);
+    });
+
+    it('uses slightly more large and wide tiles than small ones', () => {
+        const sizes = arrangeBento(Array.from({ length: 21 }, (_, index) => index)).map(({ size }) => size);
+        expect(sizes.filter(size => size !== 'small').length).toBeGreaterThan(sizes.filter(size => size === 'small').length);
     });
 
     it('fills partial patterns with the remaining tiles', () => {
@@ -96,7 +102,7 @@ describe('bento placement', () => {
 
     it('keeps a cluster as a closed block in the top left corner', () => {
         for (const count of [ 1, 2, 3, 5, 8, 11 ]) {
-            const cluster = sizeCluster(Array.from({ length: count }, (_, index) => ({ count: (index * 7) % 5 }))).map(({ size }) => size);
+            const cluster = sizeByCount(Array.from({ length: count }, (_, index) => ({ count: (index * 7) % 5 }))).map(({ size }) => size);
             const rest = arrangeBento(Array.from({ length: 14 }, (_, index) => index)).map(({ size }) => size);
             for (const columns of [ 2, 4, 5, 6 ]) {
                 const { filled, capacity, placements } = coverage([ ...cluster, ...rest ], columns, count);
@@ -110,9 +116,9 @@ describe('bento placement', () => {
         }
     });
 
-    it('sizes a cluster by count without reordering it', () => {
-        expect(sizeCluster([ { count: 3 }, { count: 9 }, { count: 1 }, { count: 5 }, { count: 4 } ]).map(({ size }) => size))
-            .toEqual([ 'small', 'large', 'small', 'wide', 'wide' ]);
+    it('sizes ordered tiles by count without reordering them', () => {
+        expect(sizeByCount([ { count: 3 }, { count: 9 }, { count: 1 }, { count: 5 }, { count: 4 } ]).map(({ size }) => size))
+            .toEqual([ 'wide', 'large', 'small', 'wide', 'wide' ]);
     });
 
     it('balances the last tile sizes before stretching tiles', () => {
@@ -138,21 +144,35 @@ describe('decade and collection categories', () => {
         expect(categoryItems(items, { decade: 2000 }, 'movies').map(item => item.Id)).toEqual(['a', 'b']);
     });
 
-    it('turns only selected collections into categories with their titles from this library', () => {
+    it('turns only included collections into alphabetical categories with their titles from this library', () => {
         const collections = [
             collection('noughties', [movie('a'), movie('b'), movie('elsewhere')]),
-            collection('other', [movie('c'), movie('d')]),
+            collection('mixed', [movie('c'), movie('d')]),
             collection('empty', [movie('elsewhere')])
         ];
-        const summaries = summarizeCollectionGenres(items, collections, new Set(['noughties', 'empty']));
+        const summaries = summarizeCollections(items, collections, id => id !== 'mixed');
         expect(summaries.map(entry => [entry.kind, entry.id, entry.count])).toEqual([['collection', 'noughties', 2]]);
+        expect(summarizeCollections(items, collections, () => true).map(entry => entry.id)).toEqual(['mixed', 'noughties']);
         expect(categoryItems(items, { memberIds: new Set(['b', 'c']) }, 'movies').map(item => item.Id)).toEqual(['b', 'c']);
     });
 
-    it('ranks genres, decades and collections together by size', () => {
-        const entry = (kind: 'genre' | 'decade' | 'collection', id: string, count: number) => ({ kind, id, name: id, count });
-        expect(rankCategories([entry('genre', 'drama', 3)], [entry('decade', '2000', 5)], [entry('collection', 'set', 4)])
-            .map(category => category.id)).toEqual(['2000', 'set', 'drama']);
+    it("prefers the collection's own backdrop over the ones of its titles", () => {
+        const art = { item: { Id: 'set', Name: 'Set', BackdropImageTags: ['x'] }, members: [movie('a')] };
+        const plain = collection('plain', [movie('a', { BackdropImageTags: ['y'] })]);
+        const withArt = [ { ...items[0], BackdropImageTags: ['y'] }, ...items.slice(1) ];
+        expect(summarizeCollections(withArt, [ art, plain ], () => true).map(entry => entry.backdrop?.Id)).toEqual(['a', 'set']);
+    });
+
+    it('gives every overview section a distinct backdrop while alternatives exist', () => {
+        const shared = movie('shared', { BackdropImageTags: ['x'] });
+        const other = movie('other', { BackdropImageTags: ['x'] });
+        const entry = (id: string, backdrop: BaseItemDto) => ({ kind: 'genre' as const, id, name: id, count: 1, backdrop });
+        const picked = sectionBackdrops({
+            genres: [entry('drama', shared)],
+            decades: [ entry('2000', shared), entry('1990', other) ],
+            discover: [entry('set', shared)]
+        }, [ 'genres', 'decades', 'collections', 'discover' ]);
+        expect([ picked.genres?.Id, picked.decades?.Id, picked.collections, picked.discover?.Id ]).toEqual([ 'shared', 'other', undefined, 'shared' ]);
     });
 });
 
@@ -165,6 +185,28 @@ describe('category filters', () => {
         expect(categoryItems(items, { theme: 'short' }, 'movies').map(item => item.Id)).toEqual(['short']);
         expect(categoryItems(items, { theme: 'short' }, 'series')).toEqual([]);
         expect(categoryItems(items, { theme: 'top' }, 'movies').map(item => item.Id)).toEqual(['long']);
+    });
+
+    it('selects long titles and the newest additions', () => {
+        const items = [
+            movie('long', { RunTimeTicks: 125 * 600_000_000, DateCreated: '2020-01-01T00:00:00Z' }),
+            movie('fresh', { RunTimeTicks: 95 * 600_000_000, DateCreated: '2024-01-01T00:00:00Z' }),
+            ...Array.from({ length: 30 }, (_, index) => movie(`old${index}`, { DateCreated: '2010-01-01T00:00:00Z' }))
+        ];
+        expect(categoryItems(items, { theme: 'long' }, 'movies').map(item => item.Id)).toEqual(['long']);
+        const added = categoryItems(items, { theme: 'new' }, 'movies');
+        expect(added).toHaveLength(30);
+        expect(added.slice(0, 2).map(item => item.Id)).toEqual([ 'fresh', 'long' ]);
+    });
+
+    it('lists people with enough titles in this library, the busiest first', () => {
+        const items = [ 'a', 'b', 'c', 'd', 'e' ].map(id => movie(id));
+        const people = [
+            { id: 'few', name: 'Few', itemIds: [ 'a', 'b', 'c', 'x', 'y' ] },
+            { id: 'four', name: 'Four', itemIds: [ 'a', 'b', 'c', 'd' ] },
+            { id: 'five', name: 'Five', itemIds: [ 'a', 'b', 'c', 'd', 'e' ] }
+        ];
+        expect(summarizePeople(items, people).map(({ id, count }) => [ id, count ])).toEqual([[ 'five', 5 ], [ 'four', 4 ]]);
     });
 
     it('sorts by name and collection parts by release, falling back to the production year', () => {
@@ -211,5 +253,15 @@ describe('category highlights', () => {
         ];
         const { top, recent, random } = pickHighlights(items);
         expect([top?.Id, recent?.Id, random.map(item => item.Id)]).toEqual(['top', 'seen', ['other']]);
+    });
+
+    it('never shows a started title as top pick and last watched at once', () => {
+        const items = [
+            movie('started', { CommunityRating: 9, UserData: { Key: '', Played: false, LastPlayedDate: '2024-01-02T00:00:00Z' } }),
+            movie('next', { CommunityRating: 7 }),
+            movie('other', { CommunityRating: 6 })
+        ];
+        const { top, recent, random } = pickHighlights(items);
+        expect([top?.Id, recent?.Id, random.map(item => item.Id)]).toEqual(['next', 'started', ['other']]);
     });
 });

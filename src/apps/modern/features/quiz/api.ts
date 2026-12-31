@@ -63,7 +63,7 @@ export function quizMovieParams(userId: string, parentId: string | undefined, qu
         maxOfficialRating: query.maxOfficialRating,
         // Kids only see titles the server can verify against the age limit.
         hasParentalRating: query.maxOfficialRating ? true : undefined,
-        fields: [ItemFields.Overview, ItemFields.Genres],
+        fields: [ItemFields.Genres],
         enableUserData: true,
         enableImages: true,
         enableImageTypes: [ImageType.Primary, ImageType.Backdrop],

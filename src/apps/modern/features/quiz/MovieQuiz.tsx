@@ -222,7 +222,6 @@ function ResultCard({ item, wanted, index }: Readonly<{ item: BaseItemDto; wante
             </div>
         </div>
         <div className='movieQuizCardBody'>
-            {item.Overview && <p className='movieQuizOverview'>{item.Overview}</p>}
             {!!item.Genres?.length && <ul className='movieQuizChips' aria-label={globalize.translate('Genres')}>
                 {item.Genres.map(genre => <li key={genre} className={matches.has(genre) ? 'movieQuizChip movieQuizChip-match' : 'movieQuizChip'}>
                     {genre}

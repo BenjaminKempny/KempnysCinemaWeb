@@ -4,14 +4,20 @@ import React, { type CSSProperties, memo, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useArtwork } from '../MediaCard';
-import type { CinemaMedia } from '../navigation';
+import type { GenreSection } from '../navigation';
 import type { TileSize } from './grouping';
-import { titleCount } from './labels';
+import { FROM_PARENT } from './useGenreBack';
 
 const IMAGE_WIDTH: Record<TileSize, number> = { large: 1280, wide: 960, small: 640 };
 
-export function TileBackdrop({ item, size, eager = false }: Readonly<{ item?: BaseItemDto; size: TileSize; eager?: boolean }>) {
-    const source = useArtwork(item ?? {}, true, IMAGE_WIDTH[size]);
+export function TileBackdrop({ item, size, eager = false, width }: Readonly<{
+    item?: BaseItemDto;
+    size: TileSize;
+    eager?: boolean;
+    /** Overrides the requested image width, e.g. for the large overview tiles. */
+    width?: number;
+}>) {
+    const source = useArtwork(item ?? {}, true, width ?? IMAGE_WIDTH[size]);
     const [ failed, setFailed ] = useState<string>();
     const onError = useCallback(() => setFailed(source), [source]);
     const [ loaded, setLoaded ] = useState<string>();
@@ -23,28 +29,30 @@ export function TileBackdrop({ item, size, eager = false }: Readonly<{ item?: Ba
         loading={eager ? 'eager' : 'lazy'} decoding='async' onError={onError} onLoad={onLoad} />;
 }
 
-function GenreTile({ to, title, count, backdrop, size, style, media, eyebrow, eager, onIntent }: Readonly<{
+function GenreTile({ to, title, meta, backdrop, size, style, className, eager, imageWidth, section, onIntent }: Readonly<{
     to: string;
     title: string;
-    count: number;
+    /** Second line, e.g. "24 movies". */
+    meta: string;
     backdrop?: BaseItemDto;
     size: TileSize;
     style?: CSSProperties;
-    media: CinemaMedia;
-    eyebrow?: string;
+    className?: string;
     eager?: boolean;
+    imageWidth?: number;
+    /** Marks an overview tile, so the zoom transition can find it. */
+    section?: GenreSection;
     /** Called on hover or focus so the category data can be prefetched. */
     onIntent?: () => void;
 }>) {
     return (
-        <Link to={to} className={`bentoTile bentoTile-${size}`} style={style} data-focus-key={to}
-            onFocus={onIntent} onMouseEnter={onIntent}>
-            <TileBackdrop item={backdrop} size={size} eager={eager} />
+        <Link to={to} state={FROM_PARENT} className={['bentoTile', `bentoTile-${size}`, className].filter(Boolean).join(' ')}
+            style={style} data-focus-key={to} data-section={section} onFocus={onIntent} onMouseEnter={onIntent}>
+            <TileBackdrop item={backdrop} size={size} eager={eager} width={imageWidth} />
             <span className='bentoTileShade' aria-hidden='true' />
             <span className='bentoTileContent'>
-                {eyebrow && <span className='bentoTileEyebrow'>{eyebrow}</span>}
                 <span className='bentoTileTitle'>{title}</span>
-                <span className='bentoTileMeta'>{titleCount(count, media)}</span>
+                <span className='bentoTileMeta'>{meta}</span>
             </span>
         </Link>
     );

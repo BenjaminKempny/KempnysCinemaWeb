@@ -41,8 +41,8 @@ function CinemaContent() {
     const focusRoot = useCinemaFocus();
     const { user, __legacyApiClient__: client } = useApi();
     const [ params ] = useSearchParams();
-    const { media, view, collectionId, genreId, theme, decade, boxSetId, title } = readCinemaLocation(params);
-    const category = genreId || theme || decade || boxSetId;
+    const { media, view, collectionId, genreId, theme, decade, boxSetId, group, personId, title, section } = readCinemaLocation(params);
+    const category = genreId || theme || decade || boxSetId || personId;
     const key = cinemaLibrarySettingKey(client?.serverId() || '', media);
     const [ savedId ] = useState<string | null>(() => userSettings.get(key, false));
     const [ editor, setEditor ] = useState<CollectionEditorOptions>();
@@ -60,9 +60,11 @@ function CinemaContent() {
     const manage = canManage ? setEditor : undefined;
     const mediaTitle = globalize.translate(media === 'movies' ? 'Movies' : 'Shows');
     const isDetail = !!(collectionId || category);
-    // The category view brings its own toolbar with the way back to the genres.
     const isCategory = view === 'genres' && !!category;
-    const detailKey = collectionId || (category ? [ genreId, theme, decade, boxSetId ].join(':') : '');
+    // The genre explorer and the category view bring their own heading and way back.
+    const ownToolbar = view === 'genres' && !!libraryId;
+    // A people group is a level of its own, so the explorer remounts and zooms in like a category does.
+    const detailKey = collectionId || (category || group ? [ genreId, theme, decade, boxSetId, group, personId ].join(':') : '');
     const contentKey = `${media}:${libraryId}:${view}:${detailKey}`;
     const retryViews = useCallback(() => {
         void views.refetch();
@@ -106,7 +108,7 @@ function CinemaContent() {
                         </nav>
                     </header>
                     <div className='cinemaContent'>
-                        {!isCategory && <div className='cinemaToolbar'>
+                        {!ownToolbar && <div className='cinemaToolbar'>
                             {isDetail ? (
                                 <Link className='cinemaButton' to={cinemaUrl(media, view)}><ArrowBackRounded />{globalize.translate('ButtonBack')}</Link>
                             ) : (
@@ -135,8 +137,10 @@ function CinemaContent() {
                             )}
                             {view === 'genres' && (isCategory ?
                                 <CategoryView scope={scope} genreId={genreId || undefined} theme={theme || undefined}
-                                    decade={decade || undefined} boxSetId={boxSetId || undefined} title={title} onManage={manage} /> :
-                                <GenreBentoCanvas scope={scope} />
+                                    decade={decade || undefined} boxSetId={boxSetId || undefined} group={group || undefined}
+                                    personId={personId || undefined} title={title} section={section}
+                                    onManage={manage} /> :
+                                <GenreBentoCanvas scope={scope} section={section} group={group} />
                             )}
                             {editor && <CollectionManager scope={scope} options={editor} onClose={closeEditor} />}
                         </div>}

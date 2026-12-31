@@ -50,6 +50,8 @@ export default function useCinemaFocus() {
                 && focusManager.isCurrentlyFocusable(active)) return;
             // Views such as the movie quiz move focus themselves once the user is interacting with them.
             if (saved && root.querySelector('[data-focus-manual]')) return;
+            // Animated transitions (e.g. zooming into a genre section) hand focus over themselves.
+            if (root.querySelector('[data-focus-owner]')) return;
 
             const elements: HTMLElement[] = focusManager.getFocusableElements(root);
             const savedKey = saved?.key;

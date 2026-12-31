@@ -10,25 +10,29 @@ import globalize from 'lib/globalize';
 import type { CollectionEditorOptions } from '../CollectionManager';
 import InfiniteScroll from '../InfiniteScroll';
 import MediaCard, { RequestState, useDetailsUrl } from '../MediaCard';
-import { type CinemaMedia, cinemaUrl } from '../navigation';
+import { type CinemaMedia, cinemaUrl, type DiscoverGroup, type GenreSection } from '../navigation';
 import type { CinemaScope } from '../utils';
 import CollectionStackCard from './CollectionStackCard';
 import ExpandedCollectionBento from './ExpandedCollectionBento';
-import { useCinemaCollectionIndex, useCinemaLibraryIndex } from './genreApi';
+import { useCinemaCollectionIndex, useCinemaLibraryIndex, useCinemaPeople } from './genreApi';
 import { TileBackdrop } from './GenreTile';
 import {
     type CinemaTheme,
     categoryItems,
     groupByCollection,
     pickHighlights,
+    sortByAdded,
     sortByName,
     type TileSize
 } from './grouping';
 import { decadeTitle, themeTitle } from './labels';
+import { useEnterZoom } from './useEnterZoom';
+import { useGenreBack } from './useGenreBack';
 
 import './genreBento.scss';
 
 const PAGE_SIZE = 48;
+
 function HighlightTile({ item, label, size, children }: Readonly<React.PropsWithChildren<{
     item: BaseItemDto;
     label: string;
@@ -69,11 +73,11 @@ function CategoryHighlights({ items }: Readonly<{ items: readonly BaseItemDto[] 
     }, [random.length]);
     if (!top && !recent && !randomItem) return null;
     return (
-        <div className='categoryHighlights' data-focus-region='highlights'>
+        <div className={`categoryHighlights ${recent ? 'has-recent' : 'is-pair'}`} data-focus-region='highlights'>
             {top && <HighlightTile item={top} size='large' label={globalize.translate('CinemaTopPick')} />}
             {recent && <HighlightTile item={recent} size='wide' label={globalize.translate('CinemaLastWatched')} />}
             {randomItem && (
-                <HighlightTile item={randomItem} size='wide' label={globalize.translate('CinemaRandomPick')}>
+                <HighlightTile item={randomItem} size={recent ? 'wide' : 'large'} label={globalize.translate('CinemaRandomPick')}>
                     {random.length > 1 && <button type='button' className='cinemaIconButton highlightReroll' onClick={reroll}
                         aria-label={globalize.translate('CinemaShuffle')}><CasinoOutlined /></button>}
                 </HighlightTile>
@@ -82,59 +86,77 @@ function CategoryHighlights({ items }: Readonly<{ items: readonly BaseItemDto[] 
     );
 }
 
-function CategoryToolbar({ media, title }: Readonly<{ media: CinemaMedia; title: string }>) {
+function CategoryToolbar({ media, title, section, group }: Readonly<{
+    media: CinemaMedia;
+    title: string;
+    section?: GenreSection | null;
+    group?: DiscoverGroup;
+}>) {
+    const goUp = useGenreBack(cinemaUrl(media, 'genres', section ? { section, group } : undefined));
     return (
         <div className='categoryToolbar' data-focus-region='category-toolbar'>
-            <h1 className='categoryHeading'>{title}</h1>
-            <Link className='cinemaButton' to={cinemaUrl(media, 'genres')}>
-                <ArrowBackRounded />{globalize.translate('CinemaBackToGenres')}
-            </Link>
+            <h1 className='categoryHeading genreHeading'>{title}</h1>
+            <button type='button' className='cinemaButton genreBackButton' onClick={goUp}>
+                <ArrowBackRounded />{globalize.translate('ButtonBack')}
+            </button>
         </div>
     );
 }
 
-export default function CategoryView({ scope, genreId, theme, decade, boxSetId, title, onManage }: Readonly<{
+export default function CategoryView({ scope, genreId, theme, decade, boxSetId, group, personId, title, section, onManage }: Readonly<{
     scope: CinemaScope;
     genreId?: string;
     theme?: CinemaTheme;
     decade?: number;
     /** A collection the user shows as a genre. */
     boxSetId?: string;
+    /** A director or actor of a "Discover" people group. */
+    group?: DiscoverGroup;
+    personId?: string;
     title?: string;
+    /** The section of the genres tab this category was opened from. */
+    section?: GenreSection | null;
     onManage?: (options: CollectionEditorOptions) => void;
 }>) {
     const library = useCinemaLibraryIndex(scope);
-    const { query: collections, index } = useCinemaCollectionIndex(scope);
+    const { query: collections, index } = useCinemaCollectionIndex(scope, true, boxSetId);
+    const people = useCinemaPeople(scope, !!(group && personId));
+    const person = useMemo(() => (group && personId ? people.data?.[group].find(entry => entry.id === personId) : undefined),
+        [group, people.data, personId]);
     const [ expanded, setExpanded ] = useState<string>();
     const [ limit, setLimit ] = useState(PAGE_SIZE);
     const grid = useRef<HTMLDivElement>(null);
+    const root = useRef<HTMLElement>(null);
+    const entering = useEnterZoom(root);
 
     const boxSet = useMemo(() => (boxSetId ? collections.data?.find(entry => entry.item.Id === boxSetId) : undefined),
         [boxSetId, collections.data]);
     const memberIds = useMemo(() => {
+        if (personId) return new Set(person?.itemIds);
         if (!boxSetId) return undefined;
         return new Set(boxSet?.members.flatMap(member => (member.Id ? [member.Id] : [])));
-    }, [boxSet, boxSetId]);
+    }, [boxSet, boxSetId, person, personId]);
     const items = useMemo(() => categoryItems(library.data ?? [], { genreId, theme, decade, memberIds }, scope.media),
         [library.data, genreId, theme, decade, memberIds, scope.media]);
     const categoryIds = useMemo(() => new Set(items.flatMap(item => (item.Id ? [item.Id] : []))), [items]);
     // A failed collection index only disables grouping; the titles themselves stay usable.
     const groupingIndex = collections.isError ? undefined : index;
     const entries = useMemo(
-        () => groupByCollection(sortByName(items), groupingIndex),
-        [items, groupingIndex]
+        () => groupByCollection(theme === 'new' ? sortByAdded(items) : sortByName(items), groupingIndex),
+        [items, groupingIndex, theme]
     );
 
     const genreName = useMemo(() => {
         if (theme) return themeTitle(theme, scope.media);
         if (decade) return decadeTitle(decade);
         if (boxSetId) return boxSet?.item.Name || title || globalize.translate('CinemaCollection');
+        if (personId) return person?.name || title || '';
         for (const item of items) {
             const name = item.GenreItems?.find(genre => genre.Id === genreId)?.Name;
             if (name) return name;
         }
         return title || globalize.translate('Genres');
-    }, [boxSet, boxSetId, decade, genreId, items, scope.media, theme, title]);
+    }, [boxSet, boxSetId, decade, genreId, items, person, personId, scope.media, theme, title]);
 
     const onToggle = useCallback((id: string) => setExpanded(current => (current === id ? undefined : id)), []);
     const onClose = useCallback(() => {
@@ -147,12 +169,14 @@ export default function CategoryView({ scope, genreId, theme, decade, boxSetId, 
     }, [expanded]);
     const onAdd = useCallback((item: BaseItemDto) => onManage?.({ item }), [onManage]);
     const retry = useCallback(() => {
-        void (library.isError ? library.refetch() : collections.refetch());
-    }, [collections, library]);
+        if (library.isError) void library.refetch();
+        else if (personId && people.isError) void people.refetch();
+        else void collections.refetch();
+    }, [collections, library, people, personId]);
 
-    const pending = library.isPending || collections.isPending;
-    // Without the collection index a collection category has no members to show.
-    const failed = library.isError || (!!boxSetId && collections.isError);
+    const pending = library.isPending || collections.isPending || (!!personId && people.isPending);
+    // Without the collection index a collection category has no members to show; the same goes for people.
+    const failed = library.isError || (!!boxSetId && collections.isError) || (!!personId && people.isError);
     const visible = entries.slice(0, limit);
     // Client side paging through the cached entries; InfiniteScroll re-arms once per "page".
     const pager = useMemo(() => ({
@@ -164,9 +188,10 @@ export default function CategoryView({ scope, genreId, theme, decade, boxSetId, 
     }), [entries.length, limit]);
 
     return (
-        <section className='cinemaCatalog categoryView' data-focus-region='catalog'>
-            <CategoryToolbar media={scope.media} title={genreName} />
-            {library.isSuccess && !(boxSetId && collections.isPending) && <CategoryHighlights items={items} />}
+        <section ref={root} className={entering ? 'cinemaCatalog categoryView is-zoomEntering' : 'cinemaCatalog categoryView'}
+            data-focus-region='catalog'>
+            <CategoryToolbar media={scope.media} title={genreName} section={section} group={group} />
+            {library.isSuccess && !(boxSetId && collections.isPending) && !(personId && !people.isSuccess) && <CategoryHighlights items={items} />}
             {pending && !failed ? (
                 <div className='cinemaGrid categoryGrid' role='status' aria-label={globalize.translate('CinemaLoading')}>
                     {Array.from({ length: 12 }, (_, position) => <span key={position} className='categorySkeleton' />)}
@@ -194,7 +219,7 @@ export default function CategoryView({ scope, genreId, theme, decade, boxSetId, 
                     })}
                 </div>
             )}
-            {!pending && <InfiniteScroll query={pager} queryKey={JSON.stringify([genreId, theme, decade, boxSetId])} itemsRef={grid} />}
+            {!pending && <InfiniteScroll query={pager} queryKey={JSON.stringify([genreId, theme, decade, boxSetId, personId])} itemsRef={grid} />}
         </section>
     );
 }

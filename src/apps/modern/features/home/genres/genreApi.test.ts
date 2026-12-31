@@ -1,6 +1,7 @@
+import { PersonKind } from '@jellyfin/sdk/lib/generated-client/models/person-kind';
 import { describe, expect, it, vi } from 'vitest';
 
-import { fetchAllItems, parseExcluded } from './genreApi';
+import { collectPeople, fetchAllItems, parseExcluded } from './genreApi';
 
 vi.mock('hooks/useApi', () => ({ useApi: vi.fn() }));
 vi.mock('scripts/settings/userSettings', () => ({ get: vi.fn(), set: vi.fn(), currentSettings: {} }));
@@ -29,5 +30,17 @@ describe('parseExcluded', () => {
         expect(parseExcluded('["a",1,"b"]')).toEqual(['a', 'b']);
         expect(parseExcluded('nope')).toEqual([]);
         expect(parseExcluded(null)).toEqual([]);
+    });
+});
+
+describe('collectPeople', () => {
+    it('groups directors and leading actors of every title', () => {
+        const cast = Array.from({ length: 14 }, (_, index) => ({ Id: `actor${index}`, Name: `Actor ${index}`, Type: PersonKind.Actor }));
+        const people = collectPeople([
+            { Id: 'a', People: [{ Id: 'dir', Name: 'Director', Type: PersonKind.Director }, ...cast, { Id: 'w', Name: 'Writer', Type: PersonKind.Writer }] },
+            { Id: 'b', People: [{ Id: 'dir', Name: 'Director', Type: PersonKind.Director }] }
+        ]);
+        expect(people.directors).toEqual([{ id: 'dir', name: 'Director', itemIds: [ 'a', 'b' ] }]);
+        expect(people.actors.map(actor => actor.id)).toEqual(cast.slice(0, 12).map(actor => actor.Id));
     });
 });

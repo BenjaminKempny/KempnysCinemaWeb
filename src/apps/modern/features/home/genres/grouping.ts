@@ -1,12 +1,15 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 
-import type { CinemaMedia, CinemaTheme } from '../navigation';
+import type { CinemaMedia, CinemaTheme, DiscoverGroup, GenreSection } from '../navigation';
 
 export type { CinemaTheme } from '../navigation';
 export type TileSize = 'large' | 'wide' | 'small';
 
-/** Genres from the metadata, release decades, or collections the user promoted to a genre. */
-export type CategoryKind = 'genre' | 'decade' | 'collection';
+/**
+ * Genres from the metadata, release decades, collections, computed themes ("Discover"), the people groups of
+ * "Discover" (directors, actors) and the people within such a group.
+ */
+export type CategoryKind = 'genre' | 'decade' | 'collection' | 'theme' | 'group' | 'person';
 
 export interface GenreSummary {
     kind: CategoryKind;
@@ -16,6 +19,15 @@ export interface GenreSummary {
     /** Highest rated title with a (usually text free) backdrop. */
     backdrop?: BaseItemDto;
 }
+
+/** A director or actor with the titles of the library they worked on. */
+export interface CinemaPerson {
+    id: string;
+    name: string;
+    itemIds: string[];
+}
+
+export type CinemaPeople = Record<DiscoverGroup, CinemaPerson[]>;
 
 export interface CinemaCollection {
     item: BaseItemDto;
@@ -44,6 +56,12 @@ export interface CategoryFilter {
 const TICKS_PER_MINUTE = 600_000_000;
 /** Movies up to 90 minutes, series with episodes up to 30 minutes count as "short". */
 export const SHORT_MINUTES: Record<CinemaMedia, number> = { movies: 90, series: 30 };
+/** Movies over two hours, series with episodes over an hour count as "long". */
+export const LONG_MINUTES: Record<CinemaMedia, number> = { movies: 120, series: 60 };
+/** "Recently added" holds the newest titles of the library. */
+export const NEW_LIMIT = 30;
+/** A person gets an own category from this many titles on. */
+export const MIN_PERSON_TITLES = 4;
 export const TOP_RATING = 7.5;
 
 const isPlayed = (item: BaseItemDto) => !!item.UserData?.Played;
@@ -70,7 +88,6 @@ export function pickBackdrop(items: readonly BaseItemDto[], used?: Set<string>):
     return picked;
 }
 
-/** Genres of the library, largest first, each with a distinct backdrop where possible. */
 /** Genres ranked by title count; `hidden` genres are skipped. */
 export function summarizeGenres(items: readonly BaseItemDto[], used = new Set<string>(), hidden: ReadonlySet<string> = new Set()): GenreSummary[] {
     const genres = new Map<string, { id: string; name: string; items: BaseItemDto[] }>();
@@ -95,44 +112,59 @@ export function summarizeGenres(items: readonly BaseItemDto[], used = new Set<st
 type TilePattern = readonly TileSize[];
 
 /**
- * Rotating 7-tile patterns (1 large, 2 wide, 4 small). With dense grid flow they put
- * the large tile on the left, the right and in the middle in turn instead of shrinking top to bottom.
+ * Rotating 7-tile patterns (1 large, 3 wide, 3 small), so big and medium tiles slightly outnumber the small
+ * ones. With dense grid flow they put the large tile on the left, in the middle and on the right in turn.
  */
 const BENTO_PATTERNS: readonly TilePattern[] = [
-    [ 'large', 'small', 'small', 'wide', 'wide', 'small', 'small' ],
-    [ 'small', 'small', 'large', 'wide', 'small', 'small', 'wide' ],
-    [ 'wide', 'small', 'small', 'large', 'small', 'small', 'wide' ]
+    [ 'large', 'wide', 'small', 'wide', 'small', 'wide', 'small' ],
+    [ 'wide', 'small', 'large', 'small', 'wide', 'small', 'wide' ],
+    [ 'small', 'wide', 'wide', 'small', 'large', 'wide', 'small' ]
 ];
 
 const PATTERN_LENGTH = BENTO_PATTERNS[0].length;
+const PATTERN_SIZES: readonly TileSize[] = [ 'large', 'wide', 'wide', 'wide', 'small', 'small', 'small' ];
 
 /**
  * Lays ranked tiles out chunk by chunk, so categories with few titles stay at the bottom. In every chunk
- * the largest category becomes the large tile and the next two the wide ones. Extra tiles (themes) are
- * always wide and take the wide slots of the first chunks.
+ * the largest category becomes the large tile, the next three the wide ones and the rest small.
  */
-export function arrangeBento<T>(ranked: readonly T[], wide: readonly T[] = []): { tile: T; size: TileSize }[] {
-    const rest = [...ranked];
-    const extras = [...wide];
+export function arrangeBento<T>(ranked: readonly T[]): { tile: T; size: TileSize }[] {
     const arranged: { tile: T; size: TileSize }[] = [];
     const fallback: TileSize[] = [ 'small', 'wide', 'large' ];
-    let chunk = 0;
-    while (rest.length || extras.length) {
-        const extraCount = Math.min(2, extras.length);
-        const tiles = rest.splice(0, PATTERN_LENGTH - extraCount);
-        const queues: Record<TileSize, T[]> = {
-            large: tiles.slice(0, 1),
-            wide: [ ...extras.splice(0, extraCount), ...tiles.slice(1, 3 - extraCount) ],
-            small: tiles.slice(3 - extraCount)
-        };
+    for (let start = 0, chunk = 0; start < ranked.length; start += PATTERN_LENGTH, chunk++) {
+        const tiles = ranked.slice(start, start + PATTERN_LENGTH);
+        const queues: Record<TileSize, T[]> = { large: [], wide: [], small: [] };
+        tiles.forEach((tile, position) => {
+            queues[PATTERN_SIZES[position]].push(tile);
+        });
         for (const slot of BENTO_PATTERNS[chunk % BENTO_PATTERNS.length]) {
             const size = queues[slot].length ? slot : fallback.find(other => queues[other].length);
             if (!size) break;
             arranged.push({ tile: queues[size].shift() as T, size });
         }
-        chunk++;
     }
     return arranged;
+}
+
+/**
+ * Keeps the given order (e.g. decades newest first) and sizes the tiles by count instead: in every chunk
+ * of seven the biggest becomes large, the next three wide and the rest small.
+ */
+export function sizeByCount<T extends { count: number }>(tiles: readonly T[]): { tile: T; size: TileSize }[] {
+    const sized: { tile: T; size: TileSize }[] = [];
+    for (let start = 0; start < tiles.length; start += PATTERN_LENGTH) {
+        const chunk = tiles.slice(start, start + PATTERN_LENGTH);
+        const rank = chunk.map((tile, position) => ({ tile, position }))
+            .sort((a, b) => b.tile.count - a.tile.count || a.position - b.position);
+        const sizes: TileSize[] = new Array(chunk.length);
+        rank.forEach(({ position }, order) => {
+            sizes[position] = PATTERN_SIZES[order];
+        });
+        chunk.forEach((tile, position) => {
+            sized.push({ tile, size: sizes[position] });
+        });
+    }
+    return sized;
 }
 
 export interface BentoPlacement {
@@ -146,21 +178,6 @@ export interface BentoPlacement {
 const TILE_AREA: Record<TileSize, number> = { large: 4, wide: 2, small: 1 };
 
 const totalArea = (sizes: readonly TileSize[]) => sizes.reduce((area, size) => area + TILE_AREA[size], 0);
-
-/**
- * Keeps the order of a cluster (e.g. decades) and sizes it by count instead:
- * the biggest member becomes large, the next two wide, the rest small.
- */
-export function sizeCluster<T extends { count: number }>(tiles: readonly T[]): { tile: T; size: TileSize }[] {
-    const rank = [...tiles].sort((a, b) => b.count - a.count);
-    return tiles.map(tile => {
-        const position = rank.indexOf(tile);
-        let size: TileSize = 'small';
-        if (position === 0 && tiles.length > 2) size = 'large';
-        else if (position < 3) size = 'wide';
-        return { tile, size };
-    });
-}
 
 /** Shrinks or widens the last tiles so their total area (plus `offset`) fills whole rows. */
 function balanceSizes(sizes: readonly TileSize[], columns: number, offset = 0): TileSize[] {
@@ -258,11 +275,20 @@ export function placeBento(sizes: readonly TileSize[], columns: number, cluster 
     return placed.map(tile => ({ ...tile, row: tile.row + 1, column: tile.column + 1 }));
 }
 
+/** Whether a title fits a theme; "new" depends on the whole library and always matches here (see `categoryItems`). */
 export function matchesTheme(item: BaseItemDto, theme: CinemaTheme, media: CinemaMedia) {
-    if (theme === 'short') {
-        return !!item.RunTimeTicks && item.RunTimeTicks / TICKS_PER_MINUTE <= SHORT_MINUTES[media];
-    }
-    return rating(item) >= TOP_RATING;
+    const minutes = (item.RunTimeTicks ?? 0) / TICKS_PER_MINUTE;
+    if (theme === 'short') return minutes > 0 && minutes <= SHORT_MINUTES[media];
+    if (theme === 'long') return minutes > LONG_MINUTES[media];
+    if (theme === 'top') return rating(item) >= TOP_RATING;
+    return true;
+}
+
+const added = (item: BaseItemDto) => (item.DateCreated ? Date.parse(item.DateCreated) || 0 : 0);
+
+/** Newest additions first. */
+export function sortByAdded(items: readonly BaseItemDto[]): BaseItemDto[] {
+    return [...items].sort((a, b) => added(b) - added(a) || sortName(a).localeCompare(sortName(b)));
 }
 
 export const decadeOf = (item: BaseItemDto) =>
@@ -271,10 +297,11 @@ export const decadeOf = (item: BaseItemDto) =>
 /** Items of the genre, theme, decade or collection. */
 export function categoryItems(items: readonly BaseItemDto[], filter: CategoryFilter, media: CinemaMedia): BaseItemDto[] {
     const { genreId, theme, decade, memberIds } = filter;
-    return items.filter(item => (!genreId || !!item.GenreItems?.some(genre => genre.Id === genreId))
+    const matching = items.filter(item => (!genreId || !!item.GenreItems?.some(genre => genre.Id === genreId))
         && (!theme || matchesTheme(item, theme, media))
         && (!decade || decadeOf(item) === decade)
         && (!memberIds || (!!item.Id && memberIds.has(item.Id))));
+    return theme === 'new' ? sortByAdded(matching).slice(0, NEW_LIMIT) : matching;
 }
 
 /** One category per release decade, newest first; names come from `label`. */
@@ -294,23 +321,133 @@ export function summarizeDecades(items: readonly BaseItemDto[], label: (decade: 
         }));
 }
 
-/** Library titles of the collections the user promoted to genres; empty collections are skipped. */
-export function summarizeCollectionGenres(
-    items: readonly BaseItemDto[], collections: readonly CinemaCollection[], selected: ReadonlySet<string>, used = new Set<string>()
+/**
+ * One category per collection that has titles in this library, alphabetically. `include` selects the collections,
+ * e.g. the ones picked for "Discover". The collection's own backdrop is preferred over the ones of its titles.
+ */
+export function summarizeCollections(
+    items: readonly BaseItemDto[], collections: readonly CinemaCollection[], include: (id: string) => boolean, used = new Set<string>()
 ): GenreSummary[] {
-    return collections.flatMap(({ item, members }) => {
-        if (!item.Id || !selected.has(item.Id)) return [];
+    const summaries = collections.flatMap(({ item, members }) => {
+        if (!item.Id || !include(item.Id)) return [];
         const memberIds = new Set(members.flatMap(member => (member.Id ? [member.Id] : [])));
         const matching = categoryItems(items, { memberIds }, 'movies');
+        return matching.length ? [{ item, matching }] : [];
+    }).sort((a, b) => (a.item.SortName || a.item.Name || '').localeCompare(b.item.SortName || b.item.Name || ''));
+    return summaries.map(({ item, matching }) => {
+        const own = hasBackdrop(item) && !used.has(item.Id as string);
+        if (own) used.add(item.Id as string);
+        return {
+            kind: 'collection' as const,
+            id: item.Id as string,
+            name: item.Name || '',
+            count: matching.length,
+            backdrop: own ? item : pickBackdrop(matching, used)
+        };
+    });
+}
+
+/** The computed "Discover" themes that have titles, in the given order. */
+export function summarizeThemes(
+    items: readonly BaseItemDto[], themes: readonly CinemaTheme[], media: CinemaMedia, label: (theme: CinemaTheme) => string,
+    used = new Set<string>()
+): GenreSummary[] {
+    return themes.flatMap(theme => {
+        const matching = categoryItems(items, { theme }, media);
         return matching.length ?
-            [{ kind: 'collection' as const, id: item.Id, name: item.Name || '', count: matching.length, backdrop: pickBackdrop(matching, used) }] :
+            [{ kind: 'theme' as const, id: theme, name: label(theme), count: matching.length, backdrop: pickBackdrop(matching, used) }] :
             [];
     });
 }
 
-/** Ranks all categories by size so the bento patterns can spread the big ones. */
-export const rankCategories = (...groups: readonly GenreSummary[][]) =>
-    groups.flat().sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+/** The titles of each person that are part of this library. */
+function personTitles(items: readonly BaseItemDto[], people: readonly CinemaPerson[]) {
+    const byId = new Map(items.flatMap(item => (item.Id ? [[ item.Id, item ] as const] : [])));
+    return people.map(person => ({
+        person, titles: person.itemIds.flatMap(id => byId.get(id) ?? [])
+    }));
+}
+
+/** People with at least `min` titles in this library, the busiest first; `count` is their number of titles. */
+export function summarizePeople(
+    items: readonly BaseItemDto[], people: readonly CinemaPerson[], min = MIN_PERSON_TITLES, used = new Set<string>()
+): GenreSummary[] {
+    return personTitles(items, people)
+        .filter(({ titles }) => titles.length >= min)
+        .sort((a, b) => b.titles.length - a.titles.length || a.person.name.localeCompare(b.person.name))
+        .map(({ person, titles }) => ({
+            kind: 'person' as const, id: person.id, name: person.name, count: titles.length, backdrop: pickBackdrop(titles, used)
+        }));
+}
+
+/** One tile per people group of "Discover"; `count` is the number of people in it. */
+export function summarizeGroups(
+    items: readonly BaseItemDto[], people: Partial<CinemaPeople>, groups: readonly DiscoverGroup[],
+    label: (group: DiscoverGroup) => string, used = new Set<string>()
+): GenreSummary[] {
+    return groups.flatMap(group => {
+        const members = summarizePeople(items, people[group] ?? []);
+        if (!members.length) return [];
+        const titles = personTitles(items, (people[group] ?? []).filter(person => person.id === members[0].id))[0]?.titles ?? [];
+        return [{ kind: 'group' as const, id: group, name: label(group), count: members.length, backdrop: pickBackdrop(titles, used) }];
+    });
+}
+
+export type GenreSections = Record<GenreSection, GenreSummary[]>;
+
+export interface GenreSectionOptions {
+    hiddenGenres: ReadonlySet<string>;
+    /** Collections hand-picked for "Discover". */
+    discover: ReadonlySet<string>;
+    /** Collections left out of the "Collections" section. */
+    hiddenCollections: ReadonlySet<string>;
+    decadeLabel: (decade: number) => string;
+    themes?: readonly CinemaTheme[];
+    themeLabel?: (theme: CinemaTheme) => string;
+    groups?: readonly DiscoverGroup[];
+    groupLabel?: (group: DiscoverGroup) => string;
+    people?: Partial<CinemaPeople>;
+    media?: CinemaMedia;
+}
+
+/**
+ * The sub categories of every section. Each section is shown on its own, so backdrops only have to be
+ * distinct within a section. "Discover" lists the computed themes and people groups before the picked collections.
+ */
+export function buildGenreSections(
+    items: readonly BaseItemDto[],
+    collections: readonly CinemaCollection[],
+    options: GenreSectionOptions
+): GenreSections {
+    const { hiddenGenres, discover, hiddenCollections, decadeLabel, themes = [], groups = [], people = {}, media = 'movies' } = options;
+    const used = new Set<string>();
+    return {
+        genres: summarizeGenres(items, new Set(), hiddenGenres),
+        decades: summarizeDecades(items, decadeLabel, new Set()),
+        collections: summarizeCollections(items, collections, id => !hiddenCollections.has(id), new Set()),
+        discover: [
+            ...summarizeThemes(items, themes, media, options.themeLabel ?? String, used),
+            ...summarizeGroups(items, people, groups, options.groupLabel ?? String, used),
+            ...summarizeCollections(items, collections, id => discover.has(id), used)
+        ]
+    };
+}
+
+/**
+ * One backdrop per section for the overview: the backdrop of its first category that no earlier section uses,
+ * so the large overview tiles never repeat an image while there are alternatives.
+ */
+export function sectionBackdrops(sections: Partial<GenreSections>, order: readonly GenreSection[]) {
+    const used = new Set<string>();
+    const picked: Partial<Record<GenreSection, BaseItemDto>> = {};
+    for (const section of order) {
+        const candidates = (sections[section] ?? []).flatMap(summary => (summary.backdrop ? [summary.backdrop] : []));
+        const backdrop = candidates.find(item => !item.Id || !used.has(item.Id)) ?? candidates[0];
+        if (backdrop?.Id) used.add(backdrop.Id);
+        picked[section] = backdrop;
+    }
+    return picked;
+}
 
 const byName = (a: BaseItemDto, b: BaseItemDto) => sortName(a).localeCompare(sortName(b));
 const time = (value?: string | null) => (value ? Date.parse(value) || 0 : 0);
@@ -382,17 +519,18 @@ export interface CategoryHighlights {
 }
 
 export function pickHighlights(items: readonly BaseItemDto[]): CategoryHighlights {
-    const unplayed = items.filter(item => !isPlayed(item));
+    let recent: BaseItemDto | undefined;
+    for (const item of items) {
+        const played = time(item.UserData?.LastPlayedDate);
+        if (played && (!recent || played > time(recent.UserData?.LastPlayedDate))) recent = item;
+    }
+    // A started but unfinished title is both unplayed and recent; it only shows up once.
+    const unplayed = items.filter(item => !isPlayed(item) && item !== recent);
     let top: BaseItemDto | undefined;
     for (const item of unplayed) {
         if (!top || rating(item) > rating(top) || (rating(item) === rating(top) && hasBackdrop(item) && !hasBackdrop(top))) {
             top = item;
         }
-    }
-    let recent: BaseItemDto | undefined;
-    for (const item of items) {
-        const played = time(item.UserData?.LastPlayedDate);
-        if (played && (!recent || played > time(recent.UserData?.LastPlayedDate))) recent = item;
     }
     const random = (unplayed.length ? unplayed : items).filter(item => item !== top && item !== recent);
     return { top, recent, random };
